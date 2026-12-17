@@ -182,17 +182,21 @@ struct SpeedProfile {
   float corner_cap;
   float gap_speed;
   float maze_cap;
+  float edge_cap;
+  float inv_cap;
+  float shortcut_cap;
+  float sharp_pivot_diff;
 };
 constexpr SpeedMode DEFAULT_SPEED_MODE = SpeedMode::CHAM;
 static const SpeedProfile SPEED_PROFILES[4] = {
     {"CHAM", 0.34f, 0.85f, 0.00024f, 0.000038f, 0.00018f, 2.6f, 240.0f, 160.0f,
-     9500.0f, 0.48f, 0.72f, 0.54f},
+     9500.0f, 0.48f, 0.72f, 0.54f, 0.44f, 0.75f, 0.48f, 0.56f},
     {"VUA", 0.40f, 1.15f, 0.00026f, 0.000042f, 0.00022f, 3.2f, 220.0f, 150.0f,
-     11000.0f, 0.54f, 0.85f, 0.58f},
-    {"NHANH", 0.46f, 1.40f, 0.00028f, 0.000046f, 0.00025f, 3.8f, 200.0f, 140.0f,
-     12500.0f, 0.58f, 0.98f, 0.62f},
-    {"MAX", 0.52f, 1.65f, 0.00030f, 0.000050f, 0.00027f, 4.4f, 185.0f, 130.0f,
-     14000.0f, 0.64f, 1.12f, 0.64f},
+     11000.0f, 0.54f, 0.85f, 0.58f, 0.44f, 0.75f, 0.48f, 0.56f},
+    {"NHANH", 0.48f, 1.42f, 0.00028f, 0.000046f, 0.00023f, 4.2f, 175.0f, 120.0f,
+     14500.0f, 0.64f, 1.05f, 0.66f, 0.50f, 0.95f, 0.54f, 0.60f},
+    {"MAX", 0.65f, 1.65f, 0.00032f, 0.000054f, 0.00013f, 7.8f, 75.0f, 60.0f,
+     22000.0f, 0.88f, 1.45f, 0.72f, 0.74f, 1.40f, 0.78f, 0.76f},
 };
 
 // ==============================================================================
@@ -1306,9 +1310,11 @@ public:
         m_a_lat_max(2.6f), m_brake_win_mm(240.0f),
         m_straight_release_mm(160.0f), m_pwm_slew_max(9500.0f),
         m_corner_cap(0.48f), m_gap_speed(0.72f), m_maze_cap(0.54f),
-        m_prev_line_pos(0), m_filtered_deriv(0), m_kappa_filt(0),
-        m_abs_kappa_filt(0), m_bend_sev(0), m_kwin_ds_diff_mm(0),
-        m_kwin_ds_sum_mm(0), m_first_run(true), m_maxspeed_mode(false) {}
+        m_edge_cap(0.44f), m_inv_cap(0.75f), m_shortcut_cap(0.48f),
+        m_sharp_pivot_diff(0.56f), m_prev_line_pos(0), m_filtered_deriv(0),
+        m_kappa_filt(0), m_abs_kappa_filt(0), m_bend_sev(0),
+        m_kwin_ds_diff_mm(0), m_kwin_ds_sum_mm(0), m_first_run(true),
+        m_maxspeed_mode(false) {}
 
   void init() {
     m_pid_vel_L.init(DEFAULT_KP_MOTOR, DEFAULT_KI_MOTOR, 0, 1.0f, -PWM_MAX_DUTY,
@@ -1355,16 +1361,18 @@ public:
     m_v_max = v_max;
   }
   void setKCurveSpd(float k_curve) { m_k_curve_spd = k_curve; }
-  void setDynamicProfile(float a_lat_max, float brake_win_mm,
-                         float straight_release_mm, float pwm_slew_max,
-                         float corner_cap, float gap_speed, float maze_cap) {
-    m_a_lat_max = a_lat_max;
-    m_brake_win_mm = brake_win_mm;
-    m_straight_release_mm = straight_release_mm;
-    m_pwm_slew_max = pwm_slew_max;
-    m_corner_cap = corner_cap;
-    m_gap_speed = gap_speed;
-    m_maze_cap = maze_cap;
+  void applyDynamicProfile(const SpeedProfile &prof) {
+    m_a_lat_max = prof.a_lat_max;
+    m_brake_win_mm = prof.brake_win_mm;
+    m_straight_release_mm = prof.straight_release_mm;
+    m_pwm_slew_max = prof.pwm_slew_max;
+    m_corner_cap = prof.corner_cap;
+    m_gap_speed = prof.gap_speed;
+    m_maze_cap = prof.maze_cap;
+    m_edge_cap = prof.edge_cap;
+    m_inv_cap = prof.inv_cap;
+    m_shortcut_cap = prof.shortcut_cap;
+    m_sharp_pivot_diff = prof.sharp_pivot_diff;
   }
   float getPwmSlewMax() const { return m_pwm_slew_max; }
   float getKpBase() const { return m_kp_base; }
@@ -1442,7 +1450,8 @@ public:
     float v_base;
     if (in.fsm_state == RobotState::LINE_LOST) {
       v_base = in.ctx.lost_was_sharp_corner ? -0.04f : V_PIVOT_BASE;
-      float v_piv = in.ctx.lost_was_sharp_corner ? 0.56f : V_PIVOT_DIFF;
+      float v_piv =
+          in.ctx.lost_was_sharp_corner ? m_sharp_pivot_diff : V_PIVOT_DIFF;
       delta_v_cmd = ((in.line_pos >= 0.0f) ? 1.0f : -1.0f) * v_piv;
     } else if (in.fsm_state == RobotState::CROSSING_BLANK ||
                in.fsm_state == RobotState::GAP_BRIDGE) {
@@ -1498,24 +1507,24 @@ public:
         if (maze_lim < v_base)
           v_base = maze_lim;
       }
-      float v_corner_floor =
-          (m_maxspeed_mode && !in.ctx.in_maze) ? 0.56f : V_CORNER_MAX;
-      if (abs_err > 2600.0f && v_corner_floor < v_base)
-        v_base = v_corner_floor;
+      float edge_lim = in.ctx.in_maze ? V_CORNER_MAX : m_edge_cap;
+      if (abs_err > 2600.0f && edge_lim < v_base)
+        v_base = edge_lim;
       if (in.ctx.recent_bump_dist_mm < 130.0f) {
-        float bump_cap = (m_v_min > 0.65f) ? m_v_min : 0.65f;
+        float bump_lim = fmaxf(0.65f, m_corner_cap);
+        float bump_cap = (m_v_min > bump_lim) ? m_v_min : bump_lim;
         if (bump_cap < v_base)
           v_base = bump_cap;
       }
       if ((in.inverted_mode && k_eff < 1.6f) ||
           (in.ctx.inv_straight_exit && in.ctx.recent_inv_exit_dist_mm < 140.0f)) {
-        float inv_lim = m_maxspeed_mode ? 0.95f : 0.75f;
-        float inv_cap = (m_v_min > inv_lim) ? m_v_min : inv_lim;
+        float inv_cap = (m_v_min > m_inv_cap) ? m_v_min : m_inv_cap;
         if (inv_cap < v_base)
           v_base = inv_cap;
       }
-      float brake_window_mm =
-          (in.ctx.recent_gap_dist_mm < 900.0f) ? 140.0f : m_brake_win_mm;
+      float brake_window_mm = (in.ctx.recent_gap_dist_mm < 900.0f)
+                                  ? fminf(140.0f, m_brake_win_mm)
+                                  : m_brake_win_mm;
       if (in.ctx.corner_dir != 0 || corner_brake_dist < brake_window_mm) {
         float eff_corner_cap =
             (m_v_min > m_corner_cap) ? m_v_min : m_corner_cap;
@@ -1524,8 +1533,8 @@ public:
       }
       if (in.ctx.passed_gap_after_inv &&
           in.ctx.shortcut_punch_dist_mm < 200.0f &&
-          abs_err > 600.0f && 0.48f < v_base) {
-        v_base = 0.48f;
+          abs_err > 600.0f && m_shortcut_cap < v_base) {
+        v_base = m_shortcut_cap;
       }
       // Allow controlled inner-wheel braking on tight outer-edge corners / gear teeth
       float rev_allow =
@@ -1588,7 +1597,8 @@ private:
   float m_kp_base, m_kp_nonlin, m_kd_line, m_alpha_d, m_v_max, m_v_min,
       m_k_curve_spd, m_k_rate_spd;
   float m_a_lat_max, m_brake_win_mm, m_straight_release_mm, m_pwm_slew_max,
-      m_corner_cap, m_gap_speed, m_maze_cap;
+      m_corner_cap, m_gap_speed, m_maze_cap, m_edge_cap, m_inv_cap,
+      m_shortcut_cap, m_sharp_pivot_diff;
   float m_prev_line_pos, m_filtered_deriv, m_kappa_filt, m_abs_kappa_filt,
       m_bend_sev, m_kwin_ds_diff_mm, m_kwin_ds_sum_mm;
   bool m_first_run, m_maxspeed_mode;
@@ -1966,9 +1976,7 @@ static void applySpeedMode(SpeedMode mode, bool save_nvs = false,
                                DEFAULT_ALPHA_EMA_D);
   g_cascade_ctrl.setSpeedLimits(prof.v_min, prof.v_max);
   g_cascade_ctrl.setKCurveSpd(prof.k_curve_spd);
-  g_cascade_ctrl.setDynamicProfile(
-      prof.a_lat_max, prof.brake_win_mm, prof.straight_release_mm,
-      prof.pwm_slew_max, prof.corner_cap, prof.gap_speed, prof.maze_cap);
+  g_cascade_ctrl.applyDynamicProfile(prof);
   g_cascade_ctrl.setMaxspeedMode(safe_mode == SpeedMode::MAX);
   if (log_serial) {
     logSpeedModeSerial(safe_mode);
@@ -2401,9 +2409,7 @@ void setup() {
                        : DEFAULT_SPEED_MODE;
     const SpeedProfile &prof =
         SPEED_PROFILES[static_cast<uint8_t>(g_speed_mode)];
-    g_cascade_ctrl.setDynamicProfile(
-        prof.a_lat_max, prof.brake_win_mm, prof.straight_release_mm,
-        prof.pwm_slew_max, prof.corner_cap, prof.gap_speed, prof.maze_cap);
+    g_cascade_ctrl.applyDynamicProfile(prof);
     g_cascade_ctrl.setMaxspeedMode(g_speed_mode == SpeedMode::MAX);
   } else {
     applySpeedMode(DEFAULT_SPEED_MODE, false);
