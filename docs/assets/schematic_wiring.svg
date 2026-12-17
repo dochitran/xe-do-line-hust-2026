@@ -1,0 +1,355 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 760" width="1180" height="760" font-family="'Segoe UI', Arial, sans-serif">
+  <defs>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#0891b2"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1180" height="760" rx="12" fill="#f8fafc"/>
+  <rect x="14" y="14" width="1152" height="50" rx="8" fill="#0f172a"/>
+  <text x="590" y="38" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">SƠ ĐỒ MẠCH ĐIỆN &amp; PHÂN CHÂN ESP32 — XE DÒ LINE HUST 2026</text>
+  <text x="590" y="55" text-anchor="middle" fill="#94a3b8" font-size="11.5">Khớp 100% với Code_Do_19_12.ino (USE_REAL_ROBOT_PINOUT = 1) | TB6612FNG + 8 Mắt LDR Cánh Cong + Encoder 4x</text>
+
+  <!-- ===================== 1. POWER BLOCK (TOP-LEFT) ===================== -->
+  <rect x="22" y="102" width="385" height="174" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="22" y="102" width="385" height="26" rx="10" fill="#fef2f2"/>
+  <rect x="22" y="118" width="385" height="10" fill="#fef2f2"/>
+  <text x="36" y="120" fill="#991b1b" font-size="12" font-weight="700">KHỐI NGUỒN (Pin 3S 10.0–11.1V → Hạ áp 5V → 3.3V)</text>
+
+  <!-- Battery box -->
+  <rect x="34" y="136" width="112" height="54" rx="7" fill="#fff1f2" stroke="#dc2626" stroke-width="1.8"/>
+  <text x="90" y="155" text-anchor="middle" fill="#991b1b" font-size="12" font-weight="700">Pin LiPo 3S</text>
+  <text x="90" y="170" text-anchor="middle" fill="#dc2626" font-size="11" font-weight="600">10.0V – 11.1V</text>
+  <text x="90" y="183" text-anchor="middle" fill="#64748b" font-size="10">Giắc XT30</text>
+
+  <!-- Switch -->
+  <rect x="168" y="141" width="76" height="44" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="206" y="160" text-anchor="middle" fill="#9a3412" font-size="11" font-weight="700">Công tắc</text>
+  <text x="206" y="175" text-anchor="middle" fill="#9a3412" font-size="10">Nguồn tổng</text>
+
+  <!-- Buck Mini360 -->
+  <rect x="272" y="136" width="122" height="54" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="1.8"/>
+  <text x="333" y="154" text-anchor="middle" fill="#9a3412" font-size="11.5" font-weight="700">Buck Mini360</text>
+  <text x="333" y="169" text-anchor="middle" fill="#c2410c" font-size="11" font-weight="600">Hạ áp 5.0V ổn định</text>
+  <text x="333" y="183" text-anchor="middle" fill="#64748b" font-size="9.5">(chỉnh 5.0V trước khi cắm!)</text>
+
+  <!-- Capacitor symbol + note -->
+  <rect x="34" y="198" width="182" height="42" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3"/>
+  <text x="125" y="216" text-anchor="middle" fill="#334155" font-size="11" font-weight="700">Tụ lọc C1: 470µF / 16V</text>
+  <text x="125" y="231" text-anchor="middle" fill="#475569" font-size="10">Mắc song song VM(+) ↔ GND tại TB6612</text>
+
+  <!-- 5V distribution summary -->
+  <rect x="228" y="198" width="166" height="70" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="236" y="213" fill="#c2410c" font-size="10.5" font-weight="700">Nhánh 5.0V cấp cho:</text>
+  <text x="236" y="228" fill="#334155" font-size="10">• ESP32 chân VIN (5V)</text>
+  <text x="236" y="242" fill="#334155" font-size="10">• Thanh cảm biến 8 mắt</text>
+  <text x="236" y="256" fill="#334155" font-size="10">• Nguồn Hall 2 Encoder</text>
+
+  <!-- Power wires -->
+  <line x1="146" y1="163" x2="168" y2="163" stroke="#dc2626" stroke-width="2.5"/>
+  <line x1="244" y1="163" x2="272" y2="163" stroke="#dc2626" stroke-width="2.5"/>
+  <!-- VBAT top bus to TB6612 VM (routed cleanly at y=80 ABOVE power box y=102) -->
+  <circle cx="258" cy="163" r="3.5" fill="#dc2626"/>
+  <polyline points="258,163 258,80 920,80 920,111" fill="none" stroke="#dc2626" stroke-width="2.6" marker-end="url(#arrRed)"/>
+  <rect x="495" y="69" width="215" height="19" rx="4" fill="#fef2f2" stroke="#fca5a5"/>
+  <text x="602" y="82" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-weight="700">VBAT+ (10.0–11.1V) → VM Động cơ</text>
+
+  <!-- 5V bus to ESP32 VIN -->
+  <polyline points="394,163 426,163 426,184 452,184" fill="none" stroke="#ea580c" stroke-width="2.4" marker-end="url(#arrOrange)"/>
+  <text x="411" y="156" fill="#c2410c" font-size="10.5" font-weight="700">5V</text>
+
+  <!-- Common GND note line -->
+  <line x1="34" y1="252" x2="216" y2="252" stroke="#334155" stroke-width="2"/>
+  <text x="34" y="266" fill="#0f172a" font-size="10" font-weight="700">GND (-): <tspan font-weight="400" fill="#475569">Nối chung toàn mạch</tspan></text>
+
+  <!-- ===================== 2. 8-EYE CURVED SENSOR BLOCK (BOTTOM-LEFT) ===================== -->
+  <rect x="22" y="286" width="320" height="394" rx="10" fill="#ffffff" stroke="#0891b2" stroke-width="1.6"/>
+  <rect x="22" y="286" width="320" height="38" rx="10" fill="#ecfeff"/>
+  <rect x="22" y="314" width="320" height="10" fill="#ecfeff"/>
+  <text x="182" y="305" text-anchor="middle" fill="#155e75" font-size="12.5" font-weight="700">CẢM BIẾN 8 MẮT CÁNH CONG (LDR Analog)</text>
+  <text x="182" y="320" text-anchor="middle" fill="#0e7490" font-size="10">ACTIVE_ON_BLACK = 0 (Line đen: ADC thấp | Nền trắng: ADC cao)</text>
+
+  <!-- Sensor rows aligned with ESP32 left ADC pins: y = 348, 378, 408, 438, 468, 498, 528, 558 -->
+  <g font-size="11" font-weight="600">
+    <rect x="34" y="336" width="296" height="23" rx="4" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="44" y="352" fill="#0f766e">S0 — Cánh trái (-42mm, lùi 18mm)</text>
+    <text x="322" y="352" text-anchor="end" fill="#0891b2" font-weight="700">-4220</text>
+    <line x1="342" y1="348" x2="452" y2="348" stroke="#0891b2" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+    <rect x="34" y="366" width="296" height="23" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="44" y="382" fill="#334155">S1 — Hàng trước trái ngoài (-30mm)</text>
+    <text x="322" y="382" text-anchor="end" fill="#0891b2" font-weight="700">-2500</text>
+    <line x1="342" y1="378" x2="452" y2="378" stroke="#0891b2" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+    <rect x="34" y="396" width="296" height="23" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="44" y="412" fill="#334155">S2 — Hàng trước trái (-18mm)</text>
+    <text x="322" y="412" text-anchor="end" fill="#0891b2" font-weight="700">-1500</text>
+    <line x1="342" y1="408" x2="452" y2="408" stroke="#0891b2" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+    <rect x="34" y="426" width="296" height="23" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="44" y="442" fill="#334155">S3 — Giữa trái (-6mm)</text>
+    <text x="322" y="442" text-anchor="end" fill="#0891b2" font-weight="700">-500</text>
+    <line x1="342" y1="438" x2="452" y2="438" stroke="#0891b2" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+    <rect x="34" y="456" width="296" height="23" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="44" y="472" fill="#334155">S4 — Giữa phải (+6mm)</text>
+    <text x="322" y="472" text-anchor="end" fill="#0891b2" font-weight="700">+500</text>
+    <line x1="342" y1="468" x2="452" y2="468" stroke="#0891b2" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+    <rect x="34" y="486" width="296" height="23" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="44" y="502" fill="#334155">S5 — Hàng trước phải (+18mm)</text>
+    <text x="322" y="502" text-anchor="end" fill="#0891b2" font-weight="700">+1500</text>
+    <line x1="342" y1="498" x2="452" y2="498" stroke="#0891b2" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+    <rect x="34" y="516" width="296" height="23" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="44" y="532" fill="#334155">S6 — Hàng trước phải ngoài (+30mm)</text>
+    <text x="322" y="532" text-anchor="end" fill="#0891b2" font-weight="700">+2500</text>
+    <line x1="342" y1="528" x2="452" y2="528" stroke="#0891b2" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+    <rect x="34" y="546" width="296" height="23" rx="4" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="44" y="562" fill="#0f766e">S7 — Cánh phải (+42mm, lùi 18mm)</text>
+    <text x="322" y="562" text-anchor="end" fill="#0891b2" font-weight="700">+4220</text>
+    <line x1="342" y1="558" x2="452" y2="558" stroke="#0891b2" stroke-width="2" marker-end="url(#arrTeal)"/>
+  </g>
+
+  <rect x="34" y="582" width="296" height="84" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="44" y="600" fill="#0f172a" font-size="11" font-weight="700">Lưu ý mạch cảm biến 100×70mm:</text>
+  <text x="44" y="617" fill="#334155" font-size="10.2">• Cấp nguồn 5V (từ Buck Mini360) + GND chung.</text>
+  <text x="44" y="633" fill="#334155" font-size="10.2">• GPIO34, 35, 36, 39 là chân input-only trên ESP32</text>
+  <text x="44" y="648" fill="#334155" font-size="10.2">  (không có điện trở kéo nội — rất hợp đọc ADC1).</text>
+  <text x="44" y="662" fill="#0f766e" font-size="10">• 12-bit ADC (0..4095), WiFi OFF để đọc sạch ở ADC2.</text>
+
+  <!-- ===================== 3. ESP32 CENTER MCU BLOCK ===================== -->
+  <rect x="454" y="114" width="276" height="584" rx="12" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+  <!-- Silicon module top -->
+  <rect x="526" y="124" width="132" height="54" rx="6" fill="#334155" stroke="#64748b"/>
+  <text x="592" y="147" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">ESP32-WROOM-32</text>
+  <text x="592" y="164" text-anchor="middle" fill="#94a3b8" font-size="10">DevKit 30-Pin (CP2102)</text>
+
+  <!-- Left Power pins on ESP32 -->
+  <rect x="458" y="172" width="84" height="22" rx="4" fill="#ea580c"/>
+  <text x="500" y="187" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">VIN (5V)</text>
+
+  <rect x="458" y="202" width="84" height="22" rx="4" fill="#2563eb"/>
+  <text x="500" y="217" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">3V3 OUT</text>
+
+  <rect x="458" y="232" width="84" height="22" rx="4" fill="#475569"/>
+  <text x="500" y="247" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">GND</text>
+
+  <!-- 3.3V wire out over top-right to TB6612 VCC & STBY -->
+  <polyline points="542,213 565,213 565,104 824,104 824,154 848,154" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrBlue)"/>
+  <text x="692" y="100" text-anchor="middle" fill="#1d4ed8" font-size="10" font-weight="700">3.3V Logic → TB6612 VCC + STBY</text>
+
+  <!-- Left ADC pins on ESP32 (y = 336..570, centers 348..558) -->
+  <g font-size="10.5" font-weight="700" fill="#ffffff">
+    <rect x="458" y="337" width="112" height="22" rx="4" fill="#0e7490"/>
+    <text x="466" y="352">GPIO36 (VP) ← S0</text>
+    <rect x="458" y="367" width="112" height="22" rx="4" fill="#0e7490"/>
+    <text x="466" y="382">GPIO39 (VN) ← S1</text>
+    <rect x="458" y="397" width="112" height="22" rx="4" fill="#0e7490"/>
+    <text x="466" y="412">GPIO34      ← S2</text>
+    <rect x="458" y="427" width="112" height="22" rx="4" fill="#0e7490"/>
+    <text x="466" y="442">GPIO35      ← S3</text>
+    <rect x="458" y="457" width="112" height="22" rx="4" fill="#0e7490"/>
+    <text x="466" y="472">GPIO32      ← S4</text>
+    <rect x="458" y="487" width="112" height="22" rx="4" fill="#0e7490"/>
+    <text x="466" y="502">GPIO33      ← S5</text>
+    <rect x="458" y="517" width="112" height="22" rx="4" fill="#0e7490"/>
+    <text x="466" y="532">GPIO25      ← S6</text>
+    <rect x="458" y="547" width="112" height="22" rx="4" fill="#0e7490"/>
+    <text x="466" y="562">GPIO26      ← S7</text>
+  </g>
+
+  <!-- ESP32 Pinout Caution Card on Left-Bottom Inside ESP32 -->
+  <rect x="460" y="588" width="124" height="96" rx="6" fill="#0f172a" stroke="#475569"/>
+  <text x="468" y="606" fill="#fbbf24" font-size="10.5" font-weight="700">Thông số RTOS:</text>
+  <text x="468" y="622" fill="#e2e8f0" font-size="9.8">• Core 1: 1000 Hz</text>
+  <text x="468" y="636" fill="#e2e8f0" font-size="9.8">  PD-PI + Encoder QEM</text>
+  <text x="468" y="652" fill="#e2e8f0" font-size="9.8">• Core 0: 20 Hz UI/NVS</text>
+  <text x="468" y="668" fill="#e2e8f0" font-size="9.8">• PWM: 5 kHz, 10-bit</text>
+
+  <!-- Right-side ESP32 pins: Motor Driver (y = 188..338) -->
+  <g font-size="10.5" font-weight="700" fill="#ffffff">
+    <rect x="610" y="182" width="116" height="21" rx="4" fill="#6d28d9"/>
+    <text x="718" y="196" text-anchor="end">AIN1 → GPIO18</text>
+    <line x1="730" y1="192" x2="848" y2="192" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrPurple)"/>
+
+    <rect x="610" y="209" width="116" height="21" rx="4" fill="#6d28d9"/>
+    <text x="718" y="223" text-anchor="end">AIN2 → GPIO21</text>
+    <line x1="730" y1="219" x2="848" y2="219" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrPurple)"/>
+
+    <rect x="610" y="236" width="116" height="21" rx="4" fill="#7c3aed"/>
+    <text x="718" y="250" text-anchor="end">PWMA → GPIO14</text>
+    <line x1="730" y1="246" x2="848" y2="246" stroke="#7c3aed" stroke-width="2.2" marker-end="url(#arrPurple)"/>
+
+    <rect x="610" y="263" width="116" height="21" rx="4" fill="#6d28d9"/>
+    <text x="718" y="277" text-anchor="end">BIN1 → GPIO22</text>
+    <line x1="730" y1="273" x2="848" y2="273" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrPurple)"/>
+
+    <rect x="610" y="290" width="116" height="21" rx="4" fill="#6d28d9"/>
+    <text x="718" y="304" text-anchor="end">BIN2 → GPIO19</text>
+    <line x1="730" y1="300" x2="848" y2="300" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrPurple)"/>
+
+    <rect x="610" y="317" width="116" height="21" rx="4" fill="#b91c1c"/>
+    <text x="718" y="331" text-anchor="end">PWMB → GPIO27</text>
+    <line x1="730" y1="327" x2="848" y2="327" stroke="#dc2626" stroke-width="2.2" marker-end="url(#arrRed)"/>
+  </g>
+  <!-- GPIO27 conflict warning callout -->
+  <rect x="735" y="340" width="110" height="24" rx="4" fill="#fef2f2" stroke="#fca5a5"/>
+  <text x="790" y="355" text-anchor="middle" fill="#b91c1c" font-size="9.5" font-weight="700">CẤM gắn đo áp pin!</text>
+
+  <!-- Right-side ESP32 pins: Encoders (y = 378..474) -->
+  <g font-size="10.5" font-weight="700" fill="#ffffff">
+    <rect x="610" y="372" width="116" height="21" rx="4" fill="#047857"/>
+    <text x="718" y="386" text-anchor="end">ENC_L_A ← GPIO4</text>
+    <line x1="848" y1="382" x2="732" y2="382" stroke="#059669" stroke-width="2" marker-end="url(#arrGreen)"/>
+
+    <rect x="610" y="399" width="116" height="21" rx="4" fill="#047857"/>
+    <text x="718" y="413" text-anchor="end">ENC_L_B ← GPIO5</text>
+    <line x1="848" y1="409" x2="732" y2="409" stroke="#059669" stroke-width="2" marker-end="url(#arrGreen)"/>
+
+    <rect x="610" y="432" width="116" height="21" rx="4" fill="#047857"/>
+    <text x="718" y="446" text-anchor="end">ENC_R_A ← GPIO16</text>
+    <line x1="848" y1="442" x2="732" y2="442" stroke="#059669" stroke-width="2" marker-end="url(#arrGreen)"/>
+
+    <rect x="610" y="459" width="116" height="21" rx="4" fill="#047857"/>
+    <text x="718" y="473" text-anchor="end">ENC_R_B ← GPIO17</text>
+    <line x1="848" y1="469" x2="732" y2="469" stroke="#059669" stroke-width="2" marker-end="url(#arrGreen)"/>
+  </g>
+
+  <!-- Right-side ESP32 pins: Buttons, LED, I2C (y = 502..680) -->
+  <g font-size="10.5" font-weight="700" fill="#ffffff">
+    <rect x="610" y="502" width="116" height="22" rx="4" fill="#2563eb"/>
+    <text x="718" y="517" text-anchor="end">START ← GPIO13</text>
+    <line x1="848" y1="513" x2="732" y2="513" stroke="#2563eb" stroke-width="2" marker-end="url(#arrBlue)"/>
+
+    <rect x="610" y="532" width="116" height="22" rx="4" fill="#d97706"/>
+    <text x="718" y="547" text-anchor="end">MODE  ← GPIO12</text>
+    <line x1="848" y1="543" x2="732" y2="543" stroke="#d97706" stroke-width="2"/>
+
+    <rect x="610" y="562" width="116" height="22" rx="4" fill="#475569"/>
+    <text x="718" y="577" text-anchor="end">CALIB ← GPIO0</text>
+    <line x1="848" y1="573" x2="732" y2="573" stroke="#64748b" stroke-width="1.8"/>
+
+    <rect x="610" y="592" width="116" height="22" rx="4" fill="#475569"/>
+    <text x="718" y="607" text-anchor="end">LED   → GPIO2</text>
+    <line x1="730" y1="603" x2="848" y2="603" stroke="#64748b" stroke-width="1.8"/>
+
+    <rect x="610" y="628" width="116" height="21" rx="4" fill="#334155" stroke="#64748b"/>
+    <text x="718" y="642" text-anchor="end">SDA   ↔ GPIO23</text>
+    <line x1="730" y1="638" x2="848" y2="638" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>
+
+    <rect x="610" y="654" width="116" height="21" rx="4" fill="#334155" stroke="#64748b"/>
+    <text x="718" y="668" text-anchor="end">SCL   → GPIO15</text>
+    <line x1="730" y1="664" x2="848" y2="664" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>
+  </g>
+
+  <!-- ===================== 4. TB6612FNG & MOTORS (TOP-RIGHT) ===================== -->
+  <rect x="850" y="114" width="144" height="228" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+  <rect x="850" y="114" width="144" height="28" rx="10" fill="#f3e8ff"/>
+  <rect x="850" y="132" width="144" height="10" fill="#f3e8ff"/>
+  <text x="860" y="133" fill="#5b21b6" font-size="11.5" font-weight="700">TB6612FNG</text>
+  <rect x="936" y="118" width="52" height="16" rx="4" fill="#fef2f2" stroke="#fca5a5"/>
+  <text x="962" y="130" text-anchor="middle" fill="#dc2626" font-size="9.5" font-weight="700">VM=10V</text>
+  <text x="860" y="158" fill="#1d4ed8" font-size="10.2" font-weight="700">VCC + STBY = 3.3V</text>
+  <line x1="854" y1="168" x2="990" y2="168" stroke="#e2e8f0"/>
+
+  <g font-size="10.5" font-weight="600" fill="#334155">
+    <text x="860" y="196">AIN1 (CH A)</text>
+    <text x="860" y="223">AIN2</text>
+    <text x="860" y="250" fill="#6d28d9" font-weight="700">PWMA (5kHz)</text>
+    <text x="860" y="277">BIN1 (CH B)</text>
+    <text x="860" y="304">BIN2</text>
+    <text x="860" y="331" fill="#b91c1c" font-weight="700">PWMB (5kHz)</text>
+  </g>
+
+  <!-- Motor A & Motor B boxes -->
+  <rect x="1024" y="126" width="134" height="92" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="1091" y="148" text-anchor="middle" fill="#5b21b6" font-size="12" font-weight="700">Motor TRÁI (A)</text>
+  <text x="1091" y="165" text-anchor="middle" fill="#475569" font-size="10.5">JGA25-370 620 RPM</text>
+  <text x="1091" y="182" text-anchor="middle" fill="#334155" font-size="10">Bánh Ø68mm | W=155.3mm</text>
+  <text x="1091" y="198" text-anchor="middle" fill="#0f766e" font-size="9.8" font-weight="600">AO1 / AO2 (M1)</text>
+  <line x1="994" y1="166" x2="1024" y2="166" stroke="#7c3aed" stroke-width="2.4"/>
+  <line x1="994" y1="186" x2="1024" y2="186" stroke="#7c3aed" stroke-width="2.4"/>
+
+  <rect x="1024" y="238" width="134" height="92" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="1091" y="260" text-anchor="middle" fill="#5b21b6" font-size="12" font-weight="700">Motor PHẢI (B)</text>
+  <text x="1091" y="277" text-anchor="middle" fill="#475569" font-size="10.5">JGA25-370 620 RPM</text>
+  <text x="1091" y="294" text-anchor="middle" fill="#334155" font-size="10">Max wheel ≈ 1.65 m/s</text>
+  <text x="1091" y="310" text-anchor="middle" fill="#0f766e" font-size="9.8" font-weight="600">BO1 / BO2 (M2)</text>
+  <line x1="994" y1="274" x2="1024" y2="274" stroke="#7c3aed" stroke-width="2.4"/>
+  <line x1="994" y1="294" x2="1024" y2="294" stroke="#7c3aed" stroke-width="2.4"/>
+
+  <!-- ===================== 5. ENCODERS 4X BLOCK (MID-RIGHT) ===================== -->
+  <rect x="850" y="360" width="308" height="126" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+  <rect x="850" y="360" width="308" height="24" rx="10" fill="#ecfdf5"/>
+  <rect x="850" y="374" width="308" height="10" fill="#ecfdf5"/>
+  <text x="1004" y="376" text-anchor="middle" fill="#065f46" font-size="11.5" font-weight="700">ENCODER 4X QUADRATURE (408.3 PPR)</text>
+
+  <text x="862" y="396" fill="#047857" font-size="10.2" font-weight="700">Encoder Trái (ENC_L_SIGN = -1):</text>
+  <text x="862" y="412" fill="#334155" font-size="10">• Pha A → GPIO4 | Pha B → GPIO5 (INPUT_PULLUP)</text>
+  <text x="862" y="438" fill="#047857" font-size="10.2" font-weight="700">Encoder Phải (ENC_R_SIGN = +1):</text>
+  <text x="862" y="454" fill="#334155" font-size="10">• Pha A → GPIO16 | Pha B → GPIO17 (INPUT_PULLUP)</text>
+  <text x="862" y="476" fill="#475569" font-size="9.2">0.523 mm/xung | QEM ISR đọc trực tiếp GPIO_IN_REG</text>
+
+  <!-- ===================== 6. UI BUTTONS & OPTIONAL OLED (BOTTOM-RIGHT) ===================== -->
+  <rect x="850" y="496" width="308" height="202" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+  <rect x="850" y="496" width="308" height="24" rx="10" fill="#eff6ff"/>
+  <rect x="850" y="510" width="308" height="10" fill="#eff6ff"/>
+  <text x="1004" y="512" text-anchor="middle" fill="#1e40af" font-size="11.5" font-weight="700">NÚT BẤM ĐIỀU KHIỂN &amp; NGOẠI VI TÙY CHỌN</text>
+
+  <g font-size="10">
+    <text x="862" y="534" fill="#1d4ed8" font-weight="700">BTN_START (GPIO13 ↔ GND):</text>
+    <text x="862" y="547" fill="#334155">Nhấn ngắn: Chạy / Dừng | Giữ 1s: Auto-Calib 2.4s</text>
+
+    <text x="862" y="566" fill="#b45309" font-weight="700">BTN_MODE (GPIO12 ↔ GND) ⚠️:</text>
+    <text x="862" y="579" fill="#b45309">Đổi cấp CHAM→VUA→NHANH→MAX (KHÔNG giữ khi bật nguồn!)</text>
+
+    <text x="862" y="598" fill="#334155" font-weight="700">BTN_BOOT (GPIO0): <tspan font-weight="400">Calib phụ</tspan>  |  LED (GPIO2): <tspan font-weight="400">Nháy 1–4 nhịp</tspan></text>
+  </g>
+
+  <rect x="862" y="614" width="284" height="72" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="5 3"/>
+  <text x="872" y="631" fill="#475569" font-size="10.5" font-weight="700">OLED SSD1306 0.96" I2C (Địa chỉ 0x3C) — TÙY CHỌN</text>
+  <text x="872" y="647" fill="#475569" font-size="9.8">SDA = GPIO23 | SCL = GPIO15 | VCC = 3.3V | GND = GND</text>
+  <text x="870" y="662" fill="#64748b" font-size="9.2">Mặc định TẮT trong Code_Do_19_12.ino (bỏ comment dòng</text>
+  <text x="870" y="676" fill="#64748b" font-size="9.2">#define USE_OLED_SSD1306 nếu bật; STBY vẫn giữ 3.3V).</text>
+
+  <!-- ===================== 7. LEGEND BAR ===================== -->
+  <rect x="22" y="708" width="1136" height="38" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <line x1="40" y1="727" x2="70" y2="727" stroke="#dc2626" stroke-width="3"/>
+  <text x="78" y="731" fill="#334155" font-size="10.5" font-weight="600">VBAT 10–11.1V (VM)</text>
+
+  <line x1="205" y1="727" x2="235" y2="727" stroke="#ea580c" stroke-width="3"/>
+  <text x="243" y="731" fill="#334155" font-size="10.5" font-weight="600">5V Buck (VIN/IR/Enc)</text>
+
+  <line x1="378" y1="727" x2="408" y2="727" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="416" y="731" fill="#334155" font-size="10.5" font-weight="600">3.3V Logic / STBY</text>
+
+  <line x1="540" y1="727" x2="570" y2="727" stroke="#0891b2" stroke-width="2.5"/>
+  <text x="578" y="731" fill="#334155" font-size="10.5" font-weight="600">ADC Cảm biến (S0–S7)</text>
+
+  <line x1="726" y1="727" x2="756" y2="727" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="764" y="731" fill="#334155" font-size="10.5" font-weight="600">PWM / Điều hướng Động cơ</text>
+
+  <line x1="932" y1="727" x2="962" y2="727" stroke="#059669" stroke-width="2.5"/>
+  <text x="970" y="731" fill="#334155" font-size="10.5" font-weight="600">Encoder 4x</text>
+
+  <line x1="1048" y1="727" x2="1078" y2="727" stroke="#64748b" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="1086" y="731" fill="#334155" font-size="10.5" font-weight="600">Tùy chọn</text>
+</svg>
