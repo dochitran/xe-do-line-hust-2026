@@ -1,0 +1,10 @@
+Code_Do_19_12_backup/
+Code_Hai_Bui_Final/
+build/
+*.bin
+*.elf
+*.hex
+*.exe
+*.o
+Thumbs.db
+.DS_Store
