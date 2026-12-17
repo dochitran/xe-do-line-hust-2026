@@ -209,6 +209,11 @@ enum class RobotState : uint8_t {
   FINISH_STOP = 7
 };
 
+static inline bool isStoppedState(RobotState st) {
+  return st == RobotState::IDLE || st == RobotState::FINISH_STOP ||
+         st == RobotState::EMERGENCY_STOP;
+}
+
 struct SensorEstimate {
   float line_pos;
   float line_error;
@@ -1302,8 +1307,8 @@ public:
         m_straight_release_mm(160.0f), m_pwm_slew_max(9500.0f),
         m_corner_cap(0.48f), m_gap_speed(0.72f), m_maze_cap(0.54f),
         m_prev_line_pos(0), m_filtered_deriv(0), m_kappa_filt(0),
-        m_abs_kappa_filt(0), m_bend_sev(0), m_first_run(true),
-        m_maxspeed_mode(false) {}
+        m_abs_kappa_filt(0), m_bend_sev(0), m_kwin_ds_diff_mm(0),
+        m_kwin_ds_sum_mm(0), m_first_run(true), m_maxspeed_mode(false) {}
 
   void init() {
     m_pid_vel_L.init(DEFAULT_KP_MOTOR, DEFAULT_KI_MOTOR, 0, 1.0f, -PWM_MAX_DUTY,
@@ -1318,6 +1323,8 @@ public:
     m_kappa_filt = 0;
     m_abs_kappa_filt = 0;
     m_bend_sev = 0;
+    m_kwin_ds_diff_mm = 0;
+    m_kwin_ds_sum_mm = 0;
     m_first_run = true;
     m_pid_vel_L.reset();
     m_pid_vel_R.reset();
@@ -1373,20 +1380,34 @@ public:
   void update(const ControlInput &in, ControlOutput &out) {
     out.release_corner_brake = false;
     float dt = (in.dt > 0.0f) ? in.dt : CONTROL_DT_SEC;
-    if (in.fsm_state == RobotState::RUNNING && in.ds_step_mm > 0.25f &&
+    if (in.fsm_state == RobotState::RUNNING && in.ds_step_mm > 0.0f &&
         (in.v_meas_L + in.v_meas_R) > 0.20f) {
-      float k_inst =
-          constrain(((in.ds_L - in.ds_R) / WHEEL_TRACK_MM) /
-                        (in.ds_step_mm * 0.001f),
-                    -15.0f, 15.0f);
-      m_kappa_filt = 0.92f * m_kappa_filt + 0.08f * k_inst;
-      float k_abs = fabsf(k_inst);
-      float k_rel = constrain(in.ds_step_mm / 100.0f, 0.003f, 0.15f);
-      m_abs_kappa_filt =
-          (k_abs >= m_abs_kappa_filt)
-              ? (m_abs_kappa_filt + 0.25f * (k_abs - m_abs_kappa_filt))
-              : (m_abs_kappa_filt + k_rel * (k_abs - m_abs_kappa_filt));
+      if (in.ds_step_mm > 0.25f) {
+        float k_inst =
+            constrain(((in.ds_L - in.ds_R) / WHEEL_TRACK_MM) /
+                          (in.ds_step_mm * 0.001f),
+                      -15.0f, 15.0f);
+        m_kappa_filt = 0.92f * m_kappa_filt + 0.08f * k_inst;
+      }
+      // Integrate differential wheel travel over a 12 mm spatial window so 1-ms
+      // encoder quantization pulses do not masquerade as curvature on straights.
+      m_kwin_ds_diff_mm += (in.ds_L - in.ds_R);
+      m_kwin_ds_sum_mm += in.ds_step_mm;
+      if (m_kwin_ds_sum_mm >= 12.0f) {
+        float k_win = constrain(
+            (m_kwin_ds_diff_mm / WHEEL_TRACK_MM) / (m_kwin_ds_sum_mm * 0.001f),
+            -15.0f, 15.0f);
+        float k_abs = fabsf(k_win);
+        m_abs_kappa_filt =
+            (k_abs >= m_abs_kappa_filt)
+                ? (m_abs_kappa_filt + 0.55f * (k_abs - m_abs_kappa_filt))
+                : (m_abs_kappa_filt + 0.14f * (k_abs - m_abs_kappa_filt));
+        m_kwin_ds_diff_mm = 0.0f;
+        m_kwin_ds_sum_mm = 0.0f;
+      }
     } else if (in.fsm_state == RobotState::LINE_LOST) {
+      m_kwin_ds_diff_mm = 0.0f;
+      m_kwin_ds_sum_mm = 0.0f;
       m_kappa_filt *= 0.96f;
       m_abs_kappa_filt *= 0.98f;
     }
@@ -1407,14 +1428,13 @@ public:
     m_prev_line_pos = in.line_pos;
     m_filtered_deriv = m_alpha_d * (m_kd_line * pos_rate) +
                        (1.0f - m_alpha_d) * m_filtered_deriv;
-    // Fast-attack / distance-based slow-release bend severity for corners & gear teeth
-    float sev_raw =
-        constrain(abs_err / 2400.0f + fabsf(m_filtered_deriv) / 0.85f,
-                  0.0f, 1.0f);
+    // Deadbanded, smoothed-attack / distance-based slow-release bend severity
+    float err_sev = constrain((abs_err - 250.0f) / 2150.0f, 0.0f, 1.0f);
+    float deriv_excess = fmaxf(0.0f, fabsf(m_filtered_deriv) - 0.45f);
+    float sev_raw = constrain(err_sev + deriv_excess * 0.25f, 0.0f, 1.0f);
     float sev_rel = constrain(in.ds_step_mm / 90.0f, 0.002f, 0.15f);
-    m_bend_sev = (sev_raw >= m_bend_sev)
-                     ? sev_raw
-                     : (m_bend_sev + sev_rel * (sev_raw - m_bend_sev));
+    float sev_alpha = (sev_raw >= m_bend_sev) ? 0.08f : sev_rel;
+    m_bend_sev += sev_alpha * (sev_raw - m_bend_sev);
     if (in.ctx.overshoot_damped && abs_err < 1400.0f && m_bend_sev < 0.45f)
       kp_eff *= 0.78f;
     float delta_v_cmd =
@@ -1426,6 +1446,8 @@ public:
       delta_v_cmd = ((in.line_pos >= 0.0f) ? 1.0f : -1.0f) * v_piv;
     } else if (in.fsm_state == RobotState::CROSSING_BLANK ||
                in.fsm_state == RobotState::GAP_BRIDGE) {
+      m_kwin_ds_diff_mm = 0.0f;
+      m_kwin_ds_sum_mm = 0.0f;
       m_filtered_deriv = 0.0f;
       delta_v_cmd = (in.fsm_state == RobotState::GAP_BRIDGE)
                         ? constrain(0.00018f * (0.5f * in.ctx.avg_curve_err +
@@ -1568,7 +1590,7 @@ private:
   float m_a_lat_max, m_brake_win_mm, m_straight_release_mm, m_pwm_slew_max,
       m_corner_cap, m_gap_speed, m_maze_cap;
   float m_prev_line_pos, m_filtered_deriv, m_kappa_filt, m_abs_kappa_filt,
-      m_bend_sev;
+      m_bend_sev, m_kwin_ds_diff_mm, m_kwin_ds_sum_mm;
   bool m_first_run, m_maxspeed_mode;
   DiscretePID m_pid_vel_L, m_pid_vel_R;
 };
@@ -1720,7 +1742,7 @@ public:
       m_mode_blink_count = 2;
     m_mode_blink_start_ms = millis();
   }
-  void scanButtons(bool is_idle) {
+  void scanButtons(bool is_idle, bool allow_mode_btn = false) {
     uint32_t now = millis();
     if (now - m_last_debounce < 30)
       return;
@@ -1756,7 +1778,7 @@ public:
         m_start_long_fired = false;
       }
     }
-    if (is_idle && m_mode_state == LOW && m == HIGH)
+    if ((is_idle || allow_mode_btn) && m_mode_state == LOW && m == HIGH)
       m_btn_mode = true;
     m_calib_state = c;
     m_start_state = s;
@@ -1770,10 +1792,7 @@ public:
     if (arming || state == RobotState::CALIBRATING) {
       m_mode_blink_count = 0;
       digitalWrite((uint8_t)PIN_LED, ((now / 90UL) % 2) ? HIGH : LOW);
-    } else if (state == RobotState::EMERGENCY_STOP) {
-      m_mode_blink_count = 0;
-      digitalWrite((uint8_t)PIN_LED, ((now / 250UL) % 2) ? HIGH : LOW);
-    } else if (state == RobotState::IDLE || state == RobotState::FINISH_STOP) {
+    } else if (isStoppedState(state)) {
       if (m_mode_blink_count > 0) {
         const uint32_t step_ms = 200UL; // 200ms sang + 200ms tat moi phat
         uint32_t elapsed = now - m_mode_blink_start_ms;
@@ -1781,13 +1800,14 @@ public:
         if (elapsed < total_ms) {
           digitalWrite((uint8_t)PIN_LED,
                        ((elapsed % (step_ms * 2UL)) < step_ms) ? HIGH : LOW);
-        } else {
-          m_mode_blink_count = 0;
-          digitalWrite((uint8_t)PIN_LED, LOW);
+          return;
         }
-      } else {
-        digitalWrite((uint8_t)PIN_LED, LOW);
+        m_mode_blink_count = 0;
       }
+      uint8_t idle_level = (state == RobotState::EMERGENCY_STOP)
+                               ? (((now / 250UL) % 2) ? HIGH : LOW)
+                               : LOW;
+      digitalWrite((uint8_t)PIN_LED, idle_level);
     } else {
       m_mode_blink_count = 0;
       digitalWrite((uint8_t)PIN_LED, HIGH);
@@ -2061,20 +2081,22 @@ void Task_Realtime_Control_Core1(void *pvParameters) {
     if (g_req_stop_run) {
       g_req_stop_run = false;
       do_stop = true;
-    } else if (cur_state_snap == RobotState::IDLE) {
-      if (g_req_apply_mode) {
+    } else {
+      if (isStoppedState(cur_state_snap) && g_req_apply_mode) {
         g_req_apply_mode = false;
         do_apply_mode = true;
         do_save_mode = g_req_save_mode;
         g_req_save_mode = false;
         req_mode = g_pending_speed_mode;
       }
-      if (g_req_calib) {
-        g_req_calib = false;
-        do_calib = true;
-      } else if (g_req_start_run) {
-        g_req_start_run = false;
-        do_start = true;
+      if (cur_state_snap == RobotState::IDLE) {
+        if (g_req_calib) {
+          g_req_calib = false;
+          do_calib = true;
+        } else if (g_req_start_run) {
+          g_req_start_run = false;
+          do_start = true;
+        }
       }
     }
     portEXIT_CRITICAL(&s_ctrl_cmd_mux);
@@ -2256,7 +2278,8 @@ void Task_UI_And_Telemetry_Core0(void *pvParameters) {
       logSpeedModeSerial(ui_speed_mode);
     }
     bool is_idle = (ui_sys_state == RobotState::IDLE);
-    g_ui_display.scanButtons(is_idle);
+    bool is_stopped = isStoppedState(ui_sys_state);
+    g_ui_display.scanButtons(is_idle, is_stopped);
     g_ui_display.updateStatusLed(ui_sys_state, ui_speed_mode, arm_start_pending);
 
     if (g_ui_display.wasStartPressed()) {
@@ -2277,7 +2300,7 @@ void Task_UI_And_Telemetry_Core0(void *pvParameters) {
       portEXIT_CRITICAL(&s_ctrl_cmd_mux);
     }
     portENTER_CRITICAL(&s_ctrl_cmd_mux);
-    bool mode_guard_ok = is_idle && !arm_start_pending && !g_req_start_run &&
+    bool mode_guard_ok = is_stopped && !arm_start_pending && !g_req_start_run &&
                          !g_req_calib;
     portEXIT_CRITICAL(&s_ctrl_cmd_mux);
     if (g_ui_display.wasModePressed() && mode_guard_ok) {
@@ -2298,7 +2321,7 @@ void Task_UI_And_Telemetry_Core0(void *pvParameters) {
       }
     }
     portENTER_CRITICAL(&s_ctrl_cmd_mux);
-    bool allow_cli = is_idle && !arm_start_pending && !g_req_start_run &&
+    bool allow_cli = is_stopped && !arm_start_pending && !g_req_start_run &&
                      !g_req_calib;
     portEXIT_CRITICAL(&s_ctrl_cmd_mux);
     if (allow_cli) {
@@ -2306,7 +2329,7 @@ void Task_UI_And_Telemetry_Core0(void *pvParameters) {
     }
     bool do_nvs_save = false;
     portENTER_CRITICAL(&s_ctrl_cmd_mux);
-    if (g_request_nvs_save && is_idle && !arm_start_pending &&
+    if (g_request_nvs_save && is_stopped && !arm_start_pending &&
         !g_req_start_run) {
       g_request_nvs_save = false;
       do_nvs_save = true;
