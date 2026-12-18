@@ -145,12 +145,12 @@ constexpr float EMERGENCY_STOP_DIST_MM = 500.0f;
 // Tuned Cascade Parameters calibrated for real 1.65 m/s robot @ 10V
 constexpr float DEFAULT_KP_BASE = 0.00024f;
 constexpr float DEFAULT_KP_NONLIN = 0.000012f;
-constexpr float DEFAULT_KD_LINE = 0.000038f;
-constexpr float DEFAULT_ALPHA_EMA_D = 0.24f;
+constexpr float DEFAULT_KD_LINE = 0.000020f;
+constexpr float DEFAULT_ALPHA_EMA_D = 0.12f;
 
 constexpr float DEFAULT_V_MAX = 0.85f;
 constexpr float DEFAULT_V_MIN = 0.34f;
-constexpr float DEFAULT_K_CURVE_SPD = 0.00018f;
+constexpr float DEFAULT_K_CURVE_SPD = 0.00020f;
 constexpr float DEFAULT_K_RATE_SPD = 0.00004f;
 constexpr float V_CORNER_MAX = 0.44f;
 constexpr float V_PIVOT_BASE = 0.14f;
@@ -161,11 +161,16 @@ constexpr float DEFAULT_KI_MOTOR = 220.0f;
 constexpr float MOTOR_INTEGRAL_LIMIT = 140.0f;
 
 constexpr float MOTOR_DEADZONE_PWM = 140.0f;
+constexpr int16_t CALIB_SPIN_PWM = 235;
+constexpr float CALIB_SLEW_RATE = 3000.0f;
+constexpr float LAUNCH_ACCEL_MPS2 = 3.4f;
+constexpr float LAUNCH_PWM_SLEW_MAX = 4000.0f;
+constexpr float LAUNCH_SLEW_HANDOFF_MPS = 0.35f;
 constexpr float MOTOR_KV_FF = 535.0f;
 constexpr float V_BAT_NOMINAL = 10.0f;
 constexpr float V_BAT_MIN_SAFE = 6.5f;
 constexpr float V_WHEEL_SAT_MPS = 1.65f;
-constexpr uint32_t NVS_MAGIC_SIGNATURE = 0xA55A2034UL;
+constexpr uint32_t NVS_MAGIC_SIGNATURE = 0xA55A2035UL;
 
 enum class SpeedMode : uint8_t { CHAM = 0, VUA = 1, NHANH = 2, MAX = 3 };
 struct SpeedProfile {
@@ -184,19 +189,18 @@ struct SpeedProfile {
   float maze_cap;
   float edge_cap;
   float inv_cap;
-  float shortcut_cap;
   float sharp_pivot_diff;
 };
 constexpr SpeedMode DEFAULT_SPEED_MODE = SpeedMode::CHAM;
 static const SpeedProfile SPEED_PROFILES[4] = {
-    {"CHAM", 0.34f, 0.85f, 0.00024f, 0.000038f, 0.00018f, 2.6f, 240.0f, 160.0f,
-     9500.0f, 0.48f, 0.72f, 0.54f, 0.44f, 0.75f, 0.48f, 0.56f},
-    {"VUA", 0.40f, 1.15f, 0.00026f, 0.000042f, 0.00022f, 3.2f, 220.0f, 150.0f,
-     11000.0f, 0.54f, 0.85f, 0.58f, 0.44f, 0.75f, 0.48f, 0.56f},
-    {"NHANH", 0.48f, 1.42f, 0.00028f, 0.000046f, 0.00023f, 4.2f, 175.0f, 120.0f,
-     14500.0f, 0.64f, 1.05f, 0.66f, 0.50f, 0.95f, 0.54f, 0.60f},
-    {"MAX", 0.65f, 1.65f, 0.00032f, 0.000054f, 0.00013f, 7.8f, 75.0f, 60.0f,
-     22000.0f, 0.88f, 1.45f, 0.72f, 0.74f, 1.40f, 0.78f, 0.76f},
+    {"CHAM", 0.34f, 0.85f, 0.00024f, 0.000020f, 0.00020f, 2.7f, 230.0f, 155.0f,
+     20000.0f, 0.50f, 0.72f, 0.50f, 0.44f, 0.75f, 0.58f},
+    {"VUA", 0.36f, 1.08f, 0.00024f, 0.000020f, 0.00022f, 3.1f, 215.0f, 145.0f,
+     24000.0f, 0.52f, 0.76f, 0.50f, 0.44f, 0.82f, 0.58f},
+    {"NHANH", 0.42f, 1.32f, 0.00026f, 0.000023f, 0.00022f, 3.8f, 185.0f, 130.0f,
+     24000.0f, 0.58f, 0.82f, 0.52f, 0.46f, 0.94f, 0.62f},
+    {"MAX", 0.46f, 1.65f, 0.00028f, 0.000025f, 0.00020f, 4.6f, 155.0f, 110.0f,
+     25000.0f, 0.64f, 0.86f, 0.52f, 0.48f, 1.08f, 0.65f},
 };
 
 // ==============================================================================
@@ -244,7 +248,6 @@ struct SensorContext {
   bool inv_straight_exit;
   float recent_inv_exit_dist_mm;
   bool passed_gap_after_inv;
-  float shortcut_punch_dist_mm;
 };
 
 struct ControlInput {
@@ -486,8 +489,6 @@ public:
     m_passed_inv_zone = false;
     m_passed_gap_after_inv = false;
     m_gear_gap_count = 0;
-    m_shortcut_branch_lock_mm = 999.0f;
-    m_shortcut_punch_dist_mm = 9999.0f;
     m_filter_primed = false;
     m_split_cross_resync = false;
     m_current_state = RobotState::RUNNING;
@@ -526,7 +527,6 @@ public:
     out.inv_straight_exit = m_inv_straight_exit;
     out.recent_inv_exit_dist_mm = m_recent_inv_exit_dist_mm;
     out.passed_gap_after_inv = m_passed_gap_after_inv;
-    out.shortcut_punch_dist_mm = m_shortcut_punch_dist_mm;
   }
 
   static inline uint16_t medianOf3(uint16_t a, uint16_t b, uint16_t c) {
@@ -614,14 +614,13 @@ public:
       m_recent_cross_dist_mm = 60.0f;
       m_block_gap_after_cross = false;
     }
-    bool in_shortcut_hold =
-        m_passed_gap_after_inv && !m_in_maze &&
-        ((m_shortcut_branch_lock_mm < 280.0f) ||
-         (m_recent_gap_dist_mm > 150.0f && m_recent_gap_dist_mm < 1200.0f));
-    bool is_inv_cand = !in_shortcut_hold &&
+    bool in_post_gear_inv_mask = inPostGearZone(150.0f);
+    bool in_oblique_xcross_zone = inPostGearZone(560.0f, 710.0f);
+    bool in_loop_corridor = inPostGearZone(710.0f);
+    bool is_inv_cand = !in_post_gear_inv_mask &&
                        (m_current_state != RobotState::CROSSING_BLANK) &&
                        (m_recent_cross_dist_mm >= 50.0f) && inv_plate_pattern;
-    bool front_inv_cand = !in_shortcut_hold && !m_inverted_mode &&
+    bool front_inv_cand = !in_post_gear_inv_mask && !m_inverted_mode &&
                           (m_current_state != RobotState::CROSSING_BLANK) &&
                           (m_recent_cross_dist_mm >= 50.0f) &&
                           front_inv_pattern && !inv_plate_pattern;
@@ -677,12 +676,10 @@ public:
     m_recent_gap_dist_mm += ds_pos;
     m_corner_brake_dist_mm += ds_pos;
     m_recent_bump_dist_mm += ds_pos;
-    m_shortcut_branch_lock_mm += ds_pos;
-    m_shortcut_punch_dist_mm += ds_pos;
     if (m_inverted_mode)
       m_passed_inv_zone = true;
-    // Keep post-gear state armed through shortcut (760..2220mm) and HUST (~2220..5800mm)
-    if (m_passed_gap_after_inv && m_recent_gap_dist_mm >= 5800.0f) {
+    // Keep post-gear state armed through R218 loop (~3460mm) and HUST (~3460..8000mm)
+    if (m_passed_gap_after_inv && m_recent_gap_dist_mm >= 8000.0f) {
       m_passed_gap_after_inv = false;
       m_gear_gap_count = 0;
     }
@@ -713,7 +710,8 @@ public:
       uint16_t n = (m_inverted_mode || use_front_inv_preview)
                        ? (1000 - out_est.norm_raw[i])
                        : out_est.norm_raw[i];
-      if ((mask_exit_tips || mask_cross_wings || use_front_inv_preview) &&
+      if ((mask_exit_tips || mask_cross_wings || use_front_inv_preview ||
+           in_oblique_xcross_zone) &&
           (i == 0 || i == 7))
         n = 0;
       uint16_t n_clean = (n < SENSOR_NOISE_TH) ? 0 : n;
@@ -809,7 +807,7 @@ public:
     }
     if (total_mass < LINE_DETECT_SUM_TH || active_eyes == 0) {
       m_lost_line_dist_mm += ds_pos;
-      if (FINISH_STOP_ENABLED &&
+      if (FINISH_STOP_ENABLED && !m_passed_gap_after_inv &&
           m_total_dist_tracked_mm >= FINISH_MIN_TRACK_DIST_MM &&
           m_pre_lost_straight_dist_mm > 250.0f &&
           fabsf(m_last_valid_err) < 700.0f && m_corner_dir == 0 &&
@@ -823,13 +821,13 @@ public:
         m_current_state = RobotState::EMERGENCY_STOP;
         return false;
       }
-      // On Vong Loai SV, HUST starts ~2220mm after mat_line gaps (via shortcut)
-      bool in_post_shortcut_hust =
-          m_passed_gap_after_inv && m_recent_gap_dist_mm >= 2150.0f;
+      // On Vong Loai SV, HUST starts ~3460mm after mat_line gaps (via R218 circle)
+      bool in_post_loop_hust =
+          m_passed_gap_after_inv && m_recent_gap_dist_mm >= 3380.0f;
       bool is_straight_roll_gap = m_pre_lost_straight_dist_mm > 250.0f &&
                                   fabsf(m_last_valid_err) < 700.0f;
       bool allow_mid_gap =
-          !m_in_maze && (is_straight_roll_gap || !in_post_shortcut_hust);
+          !m_in_maze && (is_straight_roll_gap || !in_post_loop_hust);
       float gap_cap = is_straight_roll_gap ? 230.0f : GENERIC_GAP_MAX_MM;
       float max_edge_weight =
           (float)((abs(SENSOR_WEIGHTS[0]) > abs(SENSOR_WEIGHTS[7]))
@@ -855,7 +853,9 @@ public:
           if (m_gear_gap_count >= 2)
             m_passed_gap_after_inv = true;
         }
-        m_recent_gap_dist_mm = 0.0f;
+        // Do not rewind loop distance once past mat_line (~400mm)
+        if (!m_passed_gap_after_inv || m_recent_gap_dist_mm < 400.0f)
+          m_recent_gap_dist_mm = 0.0f;
         out_est.line_pos = 0;
         out_est.line_error = 0;
         out_est.state_suggestion = RobotState::GAP_BRIDGE;
@@ -903,7 +903,7 @@ public:
     } else if (!m_inverted_mode && !is_inv_cand && !front_inv_cand) {
       int num_clusters = 0;
       float min_c = 1e9f, max_c = -1e9f, min_abs = 1e9f;
-      float best_pos = pos, best_dist = 1e9f;
+      float best_pos = pos, best_dist = 1e9f, center_pos = pos;
       float ref_pos = m_last_valid_err;
       int ci = 0;
       while (ci < 8) {
@@ -922,8 +922,10 @@ public:
               min_c = cp0;
             if (cp0 > max_c)
               max_c = cp0;
-            if (fabsf(cp0) < min_abs)
+            if (fabsf(cp0) < min_abs) {
               min_abs = fabsf(cp0);
+              center_pos = cp0;
+            }
             float dd = fabsf(cp0 - ref_pos);
             if (dd < best_dist) {
               best_dist = dd;
@@ -942,29 +944,24 @@ public:
             ((m_recent_inv_exit_dist_mm > 3850.0f) ||
              (!m_in_maze && m_recent_inv_exit_dist_mm > 3300.0f &&
               m_pre_lost_straight_dist_mm > 280.0f));
-        bool in_post_gear_fork_zone =
-            m_passed_gap_after_inv && !m_in_maze &&
-            (m_recent_gap_dist_mm > 150.0f) && (m_recent_gap_dist_mm < 1200.0f);
-        bool is_left_shortcut_fork =
-            in_post_gear_fork_zone && (min_c < -750.0f) &&
-            (min_c >= -2900.0f) && (max_c > -250.0f) &&
-            ((max_c - min_c) >= 1400.0f) && ((max_c - min_c) <= 4100.0f);
-        bool keep_shortcut_left =
-            m_passed_gap_after_inv && !m_in_maze &&
-            (m_shortcut_branch_lock_mm < 280.0f) && (min_c < -400.0f);
-        bool is_y_fork = !in_pre_gear_approach && !in_post_gear_fork_zone &&
-                         !keep_shortcut_left && (min_c < -850.0f) &&
-                         (max_c > 850.0f) && (min_abs > 1250.0f) &&
+        bool is_y_fork = !in_pre_gear_approach && !in_loop_corridor &&
+                         (min_c < -850.0f) && (max_c > 850.0f) &&
+                         (min_abs > 1250.0f) &&
                          (m_recent_lost_dist_mm > 100.0f) &&
                          (m_recent_inv_exit_dist_mm > 120.0f);
         if (is_y_fork)
           m_in_maze = true;
-        if (is_left_shortcut_fork || keep_shortcut_left) {
-          if (is_left_shortcut_fork && m_shortcut_branch_lock_mm >= 280.0f) {
-            m_shortcut_branch_lock_mm = 0.0f;
-            m_shortcut_punch_dist_mm = 0.0f;
-          }
-          pos = min_c;
+        if (in_oblique_xcross_zone) {
+          pos = 0.0f;
+        } else if (in_loop_corridor) {
+          // Stay right on Y/tangent forks; stay centered when center/left cluster meets extreme +4220 wing
+          bool is_loop_right_split = (max_c <= 2800.0f) || (min_c >= 1500.0f);
+          pos = is_loop_right_split
+                    ? max_c
+                    : ((min_abs < 1800.0f) ? center_pos : best_pos);
+        } else if (in_pre_gear_approach && min_abs < 1500.0f) {
+          // Keep centered straight on hex-to-gear approach across X-crossing (2840, 1584)
+          pos = center_pos;
         } else if (m_in_maze) {
           m_maze_clean_straight_mm = 0.0f;
           pos = (MAZE_TURN_PREF > 0) ? max_c : min_c;
@@ -974,7 +971,14 @@ public:
         m_corner_dir = 0;
         m_split_cross_resync = true;
       }
+      if (in_oblique_xcross_zone && (saw_fork || active_eyes >= 3)) {
+        pos = 0.0f;
+        m_corner_dir = 0;
+        m_split_cross_resync = true;
+      }
     }
+    bool suppress_xcross_corner =
+        in_oblique_xcross_zone && (saw_fork || active_eyes >= 3);
     out_est.line_pos = pos;
     out_est.line_error = pos;
     m_last_valid_err = pos;
@@ -1002,7 +1006,7 @@ public:
          eye1 < 200 && (-front_mass_diff) >= 1400) ||
         (active_eyes >= 4 && right_count >= 3 && eye7 > 350 && eye0 < 200 &&
          (-mass_diff) >= 1400);
-    if (is_bump_strip || front_inv_cand) {
+    if (is_bump_strip || front_inv_cand || suppress_xcross_corner) {
       m_corner_dir = 0;
     } else if (left_corner_hit) {
       m_corner_dir = -1;
@@ -1034,6 +1038,11 @@ public:
   }
 
 private:
+  bool inPostGearZone(float min_dist_mm, float max_dist_mm = 3450.0f) const {
+    return m_passed_gap_after_inv && !m_in_maze &&
+           (m_recent_gap_dist_mm >= min_dist_mm) &&
+           (m_recent_gap_dist_mm < max_dist_mm);
+  }
   uint16_t m_adc_min[8], m_adc_max[8], m_temporal_history[8][3];
   uint8_t m_hist_idx;
   bool m_filter_primed;
@@ -1049,8 +1058,7 @@ private:
       m_in_maze = false, m_inv_straight_exit = false,
       m_passed_inv_zone = false, m_passed_gap_after_inv = false;
   float m_total_dist_tracked_mm = 0.0f, m_maze_clean_straight_mm = 0.0f,
-        m_pre_cross_straight_mm = 0.0f, m_shortcut_branch_lock_mm = 999.0f,
-        m_shortcut_punch_dist_mm = 9999.0f;
+        m_pre_cross_straight_mm = 0.0f;
   int8_t m_corner_dir, m_lost_pivot_dir;
   uint8_t m_inv_enter_ticks, m_inv_exit_ticks, m_gear_gap_count = 0;
   float m_recent_inv_exit_dist_mm;
@@ -1307,14 +1315,11 @@ public:
         m_kd_line(DEFAULT_KD_LINE), m_alpha_d(DEFAULT_ALPHA_EMA_D),
         m_v_max(DEFAULT_V_MAX), m_v_min(DEFAULT_V_MIN),
         m_k_curve_spd(DEFAULT_K_CURVE_SPD), m_k_rate_spd(DEFAULT_K_RATE_SPD),
-        m_a_lat_max(2.6f), m_brake_win_mm(240.0f),
-        m_straight_release_mm(160.0f), m_pwm_slew_max(9500.0f),
-        m_corner_cap(0.48f), m_gap_speed(0.72f), m_maze_cap(0.54f),
-        m_edge_cap(0.44f), m_inv_cap(0.75f), m_shortcut_cap(0.48f),
-        m_sharp_pivot_diff(0.56f), m_prev_line_pos(0), m_filtered_deriv(0),
-        m_kappa_filt(0), m_abs_kappa_filt(0), m_bend_sev(0),
-        m_kwin_ds_diff_mm(0), m_kwin_ds_sum_mm(0), m_first_run(true),
-        m_maxspeed_mode(false) {}
+        m_prev_line_pos(0), m_filtered_deriv(0), m_kappa_filt(0),
+        m_abs_kappa_filt(0), m_bend_sev(0), m_launch_v(0), m_kwin_ds_diff_mm(0),
+        m_kwin_ds_sum_mm(0), m_first_run(true), m_maxspeed_mode(false) {
+    applyDynamicProfile(SPEED_PROFILES[0]);
+  }
 
   void init() {
     m_pid_vel_L.init(DEFAULT_KP_MOTOR, DEFAULT_KI_MOTOR, 0, 1.0f, -PWM_MAX_DUTY,
@@ -1329,8 +1334,8 @@ public:
     m_kappa_filt = 0;
     m_abs_kappa_filt = 0;
     m_bend_sev = 0;
-    m_kwin_ds_diff_mm = 0;
-    m_kwin_ds_sum_mm = 0;
+    m_launch_v = 0.0f;
+    resetKappaWindow();
     m_first_run = true;
     m_pid_vel_L.reset();
     m_pid_vel_R.reset();
@@ -1371,7 +1376,6 @@ public:
     m_maze_cap = prof.maze_cap;
     m_edge_cap = prof.edge_cap;
     m_inv_cap = prof.inv_cap;
-    m_shortcut_cap = prof.shortcut_cap;
     m_sharp_pivot_diff = prof.sharp_pivot_diff;
   }
   float getPwmSlewMax() const { return m_pwm_slew_max; }
@@ -1410,12 +1414,10 @@ public:
             (k_abs >= m_abs_kappa_filt)
                 ? (m_abs_kappa_filt + 0.55f * (k_abs - m_abs_kappa_filt))
                 : (m_abs_kappa_filt + 0.14f * (k_abs - m_abs_kappa_filt));
-        m_kwin_ds_diff_mm = 0.0f;
-        m_kwin_ds_sum_mm = 0.0f;
+        resetKappaWindow();
       }
     } else if (in.fsm_state == RobotState::LINE_LOST) {
-      m_kwin_ds_diff_mm = 0.0f;
-      m_kwin_ds_sum_mm = 0.0f;
+      resetKappaWindow();
       m_kappa_filt *= 0.96f;
       m_abs_kappa_filt *= 0.98f;
     }
@@ -1430,16 +1432,16 @@ public:
     if (m_first_run) {
       m_prev_line_pos = in.line_pos;
       m_filtered_deriv = 0;
+      m_launch_v = fmaxf(0.0f, 0.5f * (in.v_meas_L + in.v_meas_R));
       m_first_run = false;
     }
     float pos_rate = (in.line_pos - m_prev_line_pos) / dt;
     m_prev_line_pos = in.line_pos;
-    m_filtered_deriv = m_alpha_d * (m_kd_line * pos_rate) +
-                       (1.0f - m_alpha_d) * m_filtered_deriv;
+    m_filtered_deriv = constrain(
+        m_alpha_d * (m_kd_line * pos_rate) + (1.0f - m_alpha_d) * m_filtered_deriv,
+        -0.42f, 0.42f);
     // Deadbanded, smoothed-attack / distance-based slow-release bend severity
-    float err_sev = constrain((abs_err - 250.0f) / 2150.0f, 0.0f, 1.0f);
-    float deriv_excess = fmaxf(0.0f, fabsf(m_filtered_deriv) - 0.45f);
-    float sev_raw = constrain(err_sev + deriv_excess * 0.25f, 0.0f, 1.0f);
+    float sev_raw = constrain((abs_err - 250.0f) / 2150.0f, 0.0f, 1.0f);
     float sev_rel = constrain(in.ds_step_mm / 90.0f, 0.002f, 0.15f);
     float sev_alpha = (sev_raw >= m_bend_sev) ? 0.08f : sev_rel;
     m_bend_sev += sev_alpha * (sev_raw - m_bend_sev);
@@ -1447,6 +1449,9 @@ public:
       kp_eff *= 0.78f;
     float delta_v_cmd =
         constrain(kp_eff * in.line_error + m_filtered_deriv, -1.15f, 1.15f);
+    if (in.fsm_state != RobotState::LINE_LOST) {
+      m_launch_v = fminf(m_v_max, m_launch_v + LAUNCH_ACCEL_MPS2 * dt);
+    }
     float v_base;
     if (in.fsm_state == RobotState::LINE_LOST) {
       v_base = in.ctx.lost_was_sharp_corner ? -0.04f : V_PIVOT_BASE;
@@ -1455,8 +1460,7 @@ public:
       delta_v_cmd = ((in.line_pos >= 0.0f) ? 1.0f : -1.0f) * v_piv;
     } else if (in.fsm_state == RobotState::CROSSING_BLANK ||
                in.fsm_state == RobotState::GAP_BRIDGE) {
-      m_kwin_ds_diff_mm = 0.0f;
-      m_kwin_ds_sum_mm = 0.0f;
+      resetKappaWindow();
       m_filtered_deriv = 0.0f;
       delta_v_cmd = (in.fsm_state == RobotState::GAP_BRIDGE)
                         ? constrain(0.00018f * (0.5f * in.ctx.avg_curve_err +
@@ -1470,6 +1474,8 @@ public:
       v_base = (in.fsm_state == RobotState::GAP_BRIDGE)
                    ? constrain(m_gap_speed, m_v_min, m_v_max)
                    : constrain(m_v_max * 0.85f, m_v_min, m_v_max);
+      if (v_base > m_launch_v)
+        v_base = m_launch_v;
     } else {
       v_base = constrain(m_v_max - m_k_curve_spd * abs_err -
                              m_k_rate_spd * fabsf(m_filtered_deriv),
@@ -1531,11 +1537,8 @@ public:
         if (eff_corner_cap < v_base)
           v_base = eff_corner_cap;
       }
-      if (in.ctx.passed_gap_after_inv &&
-          in.ctx.shortcut_punch_dist_mm < 200.0f &&
-          abs_err > 600.0f && m_shortcut_cap < v_base) {
-        v_base = m_shortcut_cap;
-      }
+      if (v_base > m_launch_v)
+        v_base = m_launch_v;
       // Allow controlled inner-wheel braking on tight outer-edge corners / gear teeth
       float rev_allow =
           (abs_err > 1600.0f)
@@ -1570,17 +1573,22 @@ public:
                MOTOR_KV_FF * v_ref;
       return 0.0f;
     };
+    float run_slew_max =
+        (m_launch_v < LAUNCH_SLEW_HANDOFF_MPS &&
+         in.fsm_state != RobotState::LINE_LOST && !in.ctx.in_maze)
+            ? fminf(m_pwm_slew_max, LAUNCH_PWM_SLEW_MAX)
+            : m_pwm_slew_max;
     out.eff_slew_rate =
         (in.fsm_state == RobotState::LINE_LOST)
             ? (in.ctx.lost_was_sharp_corner ? 28000.0f : 24000.0f)
             : ((in.ctx.recent_lost_dist_mm < 60.0f || in.ctx.in_maze)
                    ? 24000.0f
-                   : m_pwm_slew_max);
+                   : run_slew_max);
     float bat_comp = (in.bat_voltage >= V_BAT_MIN_SAFE)
                          ? (V_BAT_NOMINAL / in.bat_voltage)
                          : 1.0f;
     // Cap PID anti-windup at base slew so fast LINE_LOST/maze recovery does not wind up I
-    float max_delta = m_pwm_slew_max * dt;
+    float max_delta = run_slew_max * dt;
     float u_L = m_pid_vel_L.compute(v_L_target, in.v_meas_L, dt,
                                     calc_ff(v_L_target), in.curr_pwm_L - max_delta,
                                     in.curr_pwm_L + max_delta, bat_comp);
@@ -1594,13 +1602,17 @@ public:
   }
 
 private:
+  void resetKappaWindow() {
+    m_kwin_ds_diff_mm = 0.0f;
+    m_kwin_ds_sum_mm = 0.0f;
+  }
   float m_kp_base, m_kp_nonlin, m_kd_line, m_alpha_d, m_v_max, m_v_min,
       m_k_curve_spd, m_k_rate_spd;
   float m_a_lat_max, m_brake_win_mm, m_straight_release_mm, m_pwm_slew_max,
       m_corner_cap, m_gap_speed, m_maze_cap, m_edge_cap, m_inv_cap,
-      m_shortcut_cap, m_sharp_pivot_diff;
+      m_sharp_pivot_diff;
   float m_prev_line_pos, m_filtered_deriv, m_kappa_filt, m_abs_kappa_filt,
-      m_bend_sev, m_kwin_ds_diff_mm, m_kwin_ds_sum_mm;
+      m_bend_sev, m_launch_v, m_kwin_ds_diff_mm, m_kwin_ds_sum_mm;
   bool m_first_run, m_maxspeed_mode;
   DiscretePID m_pid_vel_L, m_pid_vel_R;
 };
@@ -1752,7 +1764,7 @@ public:
       m_mode_blink_count = 2;
     m_mode_blink_start_ms = millis();
   }
-  void scanButtons(bool is_idle, bool allow_mode_btn = false) {
+  void scanButtons(bool is_idle, bool is_stopped) {
     uint32_t now = millis();
     if (now - m_last_debounce < 30)
       return;
@@ -1788,7 +1800,7 @@ public:
         m_start_long_fired = false;
       }
     }
-    if ((is_idle || allow_mode_btn) && m_mode_state == LOW && m == HIGH)
+    if (is_stopped && m_mode_state == LOW && m == HIGH)
       m_btn_mode = true;
     m_calib_state = c;
     m_start_state = s;
@@ -2160,11 +2172,14 @@ void Task_Realtime_Control_Core1(void *pvParameters) {
       uint32_t elapsed = millis() - g_calib_start_ms;
       g_sensor_array.sampleCalibrationStep();
       if (elapsed < 450)
-        g_motor_encoder.setOutput(-320, 320, dt);
+        g_motor_encoder.setOutput(-CALIB_SPIN_PWM, CALIB_SPIN_PWM, dt,
+                                  CALIB_SLEW_RATE);
       else if (elapsed < 1350)
-        g_motor_encoder.setOutput(320, -320, dt);
+        g_motor_encoder.setOutput(CALIB_SPIN_PWM, -CALIB_SPIN_PWM, dt,
+                                  CALIB_SLEW_RATE);
       else if (elapsed < 1800)
-        g_motor_encoder.setOutput(-320, 320, dt);
+        g_motor_encoder.setOutput(-CALIB_SPIN_PWM, CALIB_SPIN_PWM, dt,
+                                  CALIB_SLEW_RATE);
       else if (elapsed < 2400)
         g_motor_encoder.coast();
       else {
