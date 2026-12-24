@@ -262,9 +262,9 @@ constexpr float MOTOR_INTEGRAL_LIMIT = 180.0f;
 
 constexpr float MOTOR_DEADZONE_PWM = 120.0f;
 constexpr uint16_t CALIB_MIN_SPAN = 500;
-constexpr int16_t CALIB_SPIN_PWM = 245;
-constexpr float CALIB_SLEW_RATE = 3000.0f;
-constexpr float CALIB_TARGET_SWEEP_RAD = 0.60f;
+constexpr int16_t CALIB_SPIN_PWM = 380;
+constexpr float CALIB_SLEW_RATE = 8000.0f;
+constexpr float CALIB_TARGET_SWEEP_RAD = 1.00f;
 constexpr float LAUNCH_ACCEL_MPS2 = 1.9f;
 constexpr float LAUNCH_POST_ACCEL_MPS2 = 3.2f;
 constexpr float LAUNCH_PWM_SLEW_MAX = 2200.0f;
@@ -3463,18 +3463,18 @@ void Task_Realtime_Control_Core1(void *pvParameters) {
       if (g_calib_phase == 0) {
         g_motor_encoder.setOutput(-CALIB_SPIN_PWM, CALIB_SPIN_PWM, dt,
                                   CALIB_SLEW_RATE);
-        if (g_calib_theta_rad >= CALIB_TARGET_SWEEP_RAD || elapsed >= 550UL)
+        if (g_calib_theta_rad >= CALIB_TARGET_SWEEP_RAD || elapsed >= 650UL)
           g_calib_phase = 1;
       } else if (g_calib_phase == 1) {
         g_motor_encoder.setOutput(CALIB_SPIN_PWM, -CALIB_SPIN_PWM, dt,
                                   CALIB_SLEW_RATE);
-        if (g_calib_theta_rad <= -CALIB_TARGET_SWEEP_RAD || elapsed >= 1600UL)
+        if (g_calib_theta_rad <= -CALIB_TARGET_SWEEP_RAD || elapsed >= 1950UL)
           g_calib_phase = 2;
       } else if (g_calib_phase == 2) {
         g_motor_encoder.setOutput(-CALIB_SPIN_PWM, CALIB_SPIN_PWM, dt,
                                   CALIB_SLEW_RATE);
         if ((g_calib_enc_active && g_calib_theta_rad >= 0.0f) ||
-            elapsed >= 2150UL) {
+            elapsed >= 2600UL) {
           g_calib_phase = 3;
           g_calib_phase3_ms = now_cal_ms;
           g_motor_encoder.activeBrake();
