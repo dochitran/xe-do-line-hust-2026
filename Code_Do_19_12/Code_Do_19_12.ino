@@ -12,7 +12,7 @@
 #define GENERIC_GAP_MAX_MM 95.0f
 #define FINISH_STOP_ENABLED 1
 #define FINISH_MIN_TRACK_DIST_MM 12000.0f
-#define FINISH_BOX_LOST_MM 215.0f
+#define FINISH_BOX_LOST_MM 145.0f
 #define BTN_START_HOLD_CALIB 1
 
 #include <Arduino.h>
@@ -138,9 +138,14 @@ constexpr uint16_t SENSOR_NOISE_TH = 80;
 constexpr uint32_t LINE_DETECT_SUM_TH = 180;
 constexpr float LINE_LOSS_GAIN = 1.20f;
 
-constexpr float CROSSING_BLANK_DIST_MM = 35.0f;
+constexpr float CROSSING_BLANK_DIST_MM = 26.0f;
+constexpr float CROSS_TAIL_HOLD_MM = 75.0f;
 constexpr float OVERSHOOT_DAMP_DIST_MM = 65.0f;
 constexpr float EMERGENCY_STOP_DIST_MM = 500.0f;
+constexpr float FINISH_STRAIGHT_MIN_MM = 750.0f;
+constexpr float POST_INV_GEAR_DIST_MM = 6200.0f;
+constexpr float MAZE_WING_VBASE_CAP = 0.24f;
+constexpr float MAZE_WING_REV_ALLOW = 0.38f;
 
 // Tuned Cascade Parameters calibrated for real 1.65 m/s robot @ 10V
 constexpr float DEFAULT_KP_BASE = 0.00024f;
@@ -247,7 +252,7 @@ struct SensorContext {
   bool in_maze;
   bool inv_straight_exit;
   float recent_inv_exit_dist_mm;
-  bool passed_gap_after_inv;
+  bool post_inv_gap_cap;
 };
 
 struct ControlInput {
@@ -526,7 +531,9 @@ public:
     out.in_maze = m_in_maze;
     out.inv_straight_exit = m_inv_straight_exit;
     out.recent_inv_exit_dist_mm = m_recent_inv_exit_dist_mm;
-    out.passed_gap_after_inv = m_passed_gap_after_inv;
+    out.post_inv_gap_cap = m_passed_inv_zone &&
+                           (m_recent_inv_exit_dist_mm > POST_INV_GEAR_DIST_MM) &&
+                           (m_recent_gap_dist_mm < 200.0f);
   }
 
   static inline uint16_t medianOf3(uint16_t a, uint16_t b, uint16_t c) {
@@ -607,8 +614,7 @@ public:
                              frontCenterWhiteCount >= 1 &&
                              frontDarkCount >= 4 && frontWhiteCount <= 2;
     if (m_current_state == RobotState::CROSSING_BLANK &&
-        ((inv_plate_pattern && whiteCount == 1) ||
-         (front_inv_pattern && frontWhiteCount == 1))) {
+        (inv_plate_pattern || front_inv_pattern)) {
       m_current_state = RobotState::RUNNING;
       m_crossing_blank_dist_mm = CROSSING_BLANK_DIST_MM;
       m_recent_cross_dist_mm = 60.0f;
@@ -686,6 +692,7 @@ public:
 
     uint8_t active_eyes = 0, left_count = 0, right_count = 0;
     uint8_t front_active = 0, front_left_count = 0, front_right_count = 0;
+    uint8_t front_bar_eyes = 0, front_bar_left = 0, front_bar_right = 0;
     uint32_t total_mass = 0, left_mass = 0, right_mass = 0;
     uint32_t front_total_mass = 0, front_left_mass = 0, front_right_mass = 0;
     uint16_t eye0 = 0, eye1 = 0, eye6 = 0, eye7 = 0;
@@ -743,6 +750,13 @@ public:
       else
         right_mass += n_clean;
       if (i >= 1 && i <= 6) {
+        if (n_clean >= 220) {
+          front_bar_eyes++;
+          if (i <= 3)
+            front_bar_left++;
+          else
+            front_bar_right++;
+        }
         front_total_mass += n_clean;
         if (i <= 3)
           front_left_mass += n_clean;
@@ -776,12 +790,21 @@ public:
         front_left_mass >= 1100 && front_right_mass >= 1100 &&
         abs(front_mass_diff) < 1500 && !m_in_maze &&
         m_pre_lost_straight_dist_mm > 100.0f && eye1 < 350 && eye6 < 350;
-    bool sym_cross = !is_bump_strip && !is_inv_cand && !front_inv_cand &&
-                     !m_inverted_mode && !has_inner_white_gap && !m_in_maze &&
-                     (m_recent_inv_exit_dist_mm >= 120.0f) &&
-                     front_active >= 5 && front_total_mass >= 3400 &&
-                     front_left_mass >= 1200 && front_right_mass >= 1200 &&
-                     abs(front_mass_diff) < 1200 && eye1 > 300 && eye6 > 300;
+    bool ldr_t_bar =
+        (m_pre_lost_straight_dist_mm > 120.0f) && (front_bar_eyes >= 5) &&
+        (out_est.norm_filtered[3] >= 450 || out_est.norm_filtered[4] >= 450) &&
+        (eye1 >= 220 && eye6 >= 220) && (front_total_mass >= 2100) &&
+        (front_left_mass >= 800 && front_right_mass >= 800) &&
+        (abs(front_mass_diff) < 1200);
+    bool sym_cross =
+        !is_bump_strip && !is_inv_cand && !front_inv_cand &&
+        !m_inverted_mode && !m_in_maze &&
+        (m_recent_inv_exit_dist_mm >= 120.0f) &&
+        ((!has_inner_white_gap && front_active >= 5 &&
+          front_total_mass >= 3400 && front_left_mass >= 1200 &&
+          front_right_mass >= 1200 && abs(front_mass_diff) < 1200 &&
+          eye1 > 300 && eye6 > 300) ||
+         ldr_t_bar);
     if (sym_cross) {
       if (m_current_state != RobotState::CROSSING_BLANK)
         m_pre_cross_straight_mm = m_pre_lost_straight_dist_mm;
@@ -793,6 +816,7 @@ public:
       m_corner_dir = 0;
       m_maze_clean_straight_mm = 0.0f;
       m_corner_dist_mm = 0.0f;
+      m_corner_brake_dist_mm = 0.0f;
       m_pre_lost_straight_dist_mm = 0.0f;
     }
     if (m_current_state == RobotState::CROSSING_BLANK) {
@@ -807,10 +831,12 @@ public:
     }
     if (total_mass < LINE_DETECT_SUM_TH || active_eyes == 0) {
       m_lost_line_dist_mm += ds_pos;
-      if (FINISH_STOP_ENABLED && !m_passed_gap_after_inv &&
+      bool is_finish_roll_gap =
+          FINISH_STOP_ENABLED && !m_passed_gap_after_inv &&
           m_total_dist_tracked_mm >= FINISH_MIN_TRACK_DIST_MM &&
-          m_pre_lost_straight_dist_mm > 250.0f &&
-          fabsf(m_last_valid_err) < 700.0f && m_corner_dir == 0 &&
+          m_pre_lost_straight_dist_mm > FINISH_STRAIGHT_MIN_MM &&
+          fabsf(m_last_valid_err) < 700.0f;
+      if (is_finish_roll_gap && m_corner_dir == 0 &&
           m_lost_line_dist_mm >= FINISH_BOX_LOST_MM) {
         out_est.state_suggestion = RobotState::FINISH_STOP;
         m_current_state = RobotState::FINISH_STOP;
@@ -824,11 +850,9 @@ public:
       // On Vong Loai SV, HUST starts ~3460mm after mat_line gaps (via R218 circle)
       bool in_post_loop_hust =
           m_passed_gap_after_inv && m_recent_gap_dist_mm >= 3380.0f;
-      bool is_straight_roll_gap = m_pre_lost_straight_dist_mm > 250.0f &&
-                                  fabsf(m_last_valid_err) < 700.0f;
       bool allow_mid_gap =
-          !m_in_maze && (is_straight_roll_gap || !in_post_loop_hust);
-      float gap_cap = is_straight_roll_gap ? 230.0f : GENERIC_GAP_MAX_MM;
+          !m_in_maze && (is_finish_roll_gap || !in_post_loop_hust);
+      float gap_cap = is_finish_roll_gap ? 230.0f : GENERIC_GAP_MAX_MM;
       float max_edge_weight =
           (float)((abs(SENSOR_WEIGHTS[0]) > abs(SENSOR_WEIGHTS[7]))
                       ? abs(SENSOR_WEIGHTS[0])
@@ -842,7 +866,8 @@ public:
           !m_lost_pivot_active && m_corner_dir == 0 &&
           fabsf(m_last_valid_err) < err_gap_lim &&
           m_lost_line_dist_mm < gap_cap) {
-        if (m_passed_inv_zone && m_recent_inv_exit_dist_mm > 6200.0f &&
+        if (m_passed_inv_zone &&
+            m_recent_inv_exit_dist_mm > POST_INV_GEAR_DIST_MM &&
             m_recent_gap_dist_mm > 45.0f) {
           if (m_recent_gap_dist_mm < 260.0f) {
             if (m_gear_gap_count < 255)
@@ -892,7 +917,8 @@ public:
     m_lost_line_dist_mm = 0.0f;
     m_lost_pivot_active = false;
     m_lost_was_sharp_corner = false;
-    m_block_gap_after_cross = false;
+    if (m_recent_cross_dist_mm >= CROSS_TAIL_HOLD_MM)
+      m_block_gap_after_cross = false;
     float pos =
         is_bump_strip ? 0.0f : ((float)weighted_sum / (float)total_mass);
     bool saw_fork = false;
@@ -940,11 +966,11 @@ public:
         saw_fork = true;
         // Block gear X-crossing on both long hex3 (~3740-4177mm) and shorter hex3 (~3107+505mm) paths
         bool in_pre_gear_approach =
-            m_passed_inv_zone && !m_passed_gap_after_inv &&
+            !m_in_maze && m_passed_inv_zone && !m_passed_gap_after_inv &&
             ((m_recent_inv_exit_dist_mm > 3850.0f) ||
-             (!m_in_maze && m_recent_inv_exit_dist_mm > 3300.0f &&
+             (m_recent_inv_exit_dist_mm > 3300.0f &&
               m_pre_lost_straight_dist_mm > 280.0f));
-        bool is_y_fork = !in_pre_gear_approach && !in_loop_corridor &&
+        bool is_y_fork = !in_pre_gear_approach && !in_post_gear_inv_mask &&
                          (min_c < -850.0f) && (max_c > 850.0f) &&
                          (min_abs > 1250.0f) &&
                          (m_recent_lost_dist_mm > 100.0f) &&
@@ -985,9 +1011,9 @@ public:
     m_avg_curve_err = 0.94f * m_avg_curve_err + 0.06f * pos;
     m_pre_lost_straight_dist_mm += ds_pos;
     if (m_in_maze) {
-      if (!saw_fork && active_eyes <= 3 && fabsf(pos) < 1600.0f) {
+      if (!saw_fork && active_eyes <= 3 && fabsf(pos) < 700.0f) {
         m_maze_clean_straight_mm += ds_pos;
-        if (m_maze_clean_straight_mm > 260.0f)
+        if (m_maze_clean_straight_mm > 320.0f)
           m_in_maze = false;
       } else {
         m_maze_clean_straight_mm = 0.0f;
@@ -997,13 +1023,13 @@ public:
     m_current_state = RobotState::RUNNING;
 
     bool left_corner_hit =
-        (front_active >= 4 && front_left_count >= 3 && eye1 > 350 &&
-         eye6 < 200 && front_mass_diff >= 1400) ||
+        (front_bar_eyes >= 4 && front_bar_left >= 3 && eye1 >= 260 &&
+         eye6 < 180 && front_mass_diff >= 1000) ||
         (active_eyes >= 4 && left_count >= 3 && eye0 > 350 && eye7 < 200 &&
          mass_diff >= 1400);
     bool right_corner_hit =
-        (front_active >= 4 && front_right_count >= 3 && eye6 > 350 &&
-         eye1 < 200 && (-front_mass_diff) >= 1400) ||
+        (front_bar_eyes >= 4 && front_bar_right >= 3 && eye6 >= 260 &&
+         eye1 < 180 && (-front_mass_diff) >= 1000) ||
         (active_eyes >= 4 && right_count >= 3 && eye7 > 350 && eye0 < 200 &&
          (-mass_diff) >= 1400);
     if (is_bump_strip || front_inv_cand || suppress_xcross_corner) {
@@ -1454,7 +1480,7 @@ public:
     }
     float v_base;
     if (in.fsm_state == RobotState::LINE_LOST) {
-      v_base = in.ctx.lost_was_sharp_corner ? -0.04f : V_PIVOT_BASE;
+      v_base = in.ctx.lost_was_sharp_corner ? -0.08f : V_PIVOT_BASE;
       float v_piv =
           in.ctx.lost_was_sharp_corner ? m_sharp_pivot_diff : V_PIVOT_DIFF;
       delta_v_cmd = ((in.line_pos >= 0.0f) ? 1.0f : -1.0f) * v_piv;
@@ -1473,7 +1499,7 @@ public:
       m_pid_vel_R.setIntegral(avg_int);
       v_base = (in.fsm_state == RobotState::GAP_BRIDGE)
                    ? constrain(m_gap_speed, m_v_min, m_v_max)
-                   : constrain(m_v_max * 0.85f, m_v_min, m_v_max);
+                   : constrain(m_corner_cap, m_v_min, m_v_max);
       if (v_base > m_launch_v)
         v_base = m_launch_v;
     } else {
@@ -1516,6 +1542,8 @@ public:
       float edge_lim = in.ctx.in_maze ? V_CORNER_MAX : m_edge_cap;
       if (abs_err > 2600.0f && edge_lim < v_base)
         v_base = edge_lim;
+      if (in.ctx.in_maze && abs_err > 3000.0f && v_base > MAZE_WING_VBASE_CAP)
+        v_base = MAZE_WING_VBASE_CAP;
       if (in.ctx.recent_bump_dist_mm < 130.0f) {
         float bump_lim = fmaxf(0.65f, m_corner_cap);
         float bump_cap = (m_v_min > bump_lim) ? m_v_min : bump_lim;
@@ -1537,6 +1565,11 @@ public:
         if (eff_corner_cap < v_base)
           v_base = eff_corner_cap;
       }
+      if (in.ctx.post_inv_gap_cap) {
+        float gap_lim = constrain(m_gap_speed, m_v_min, m_v_max);
+        if (gap_lim < v_base)
+          v_base = gap_lim;
+      }
       if (v_base > m_launch_v)
         v_base = m_launch_v;
       // Allow controlled inner-wheel braking on tight outer-edge corners / gear teeth
@@ -1544,6 +1577,8 @@ public:
           (abs_err > 1600.0f)
               ? (0.22f * constrain((abs_err - 1600.0f) / 1400.0f, 0.0f, 1.0f))
               : 0.0f;
+      if (in.ctx.in_maze && abs_err > 3000.0f)
+        rev_allow = MAZE_WING_REV_ALLOW;
       float max_diff_track = v_base + rev_allow;
       delta_v_cmd = constrain(delta_v_cmd, -max_diff_track, max_diff_track);
     }

@@ -19,14 +19,15 @@ Nguồn đối chiếu chính: `Code_Do_19_12/Code_Do_19_12.ino` (`USE_REAL_ROBO
 | **Cảm biến dò line 8 mắt** | 8 kênh Analog LDR (`ACTIVE_ON_BLACK = 0`: line đen ADC thấp, nền trắng ADC cao): `SENSOR_PINS[8] = {36, 39, 34, 35, 32, 33, 25, 26}` | `Code_Do_19_12.ino`:42, 44; `HaiBui_Final.ino`:112, 173 |
 | **Nút nhấn & LED** | `PIN_BTN_CALIB = 0` (BOOT), `PIN_BTN_START = 13` (nhấn ngắn Start/Stop, giữ ≥900ms Calib), `PIN_BTN_MODE = 12` (MTDI strapping — cảnh báo không giữ nút/kéo HIGH khi bật nguồn), `PIN_LED = 2` | `Code_Do_19_12.ino`:67–71, 1748–1752; `HaiBui_Final.ino`:18–20, 184 |
 | **I2C Bus** | `SDA = GPIO23`, `SCL = GPIO15`, 400 kHz | `Code_Do_19_12.ino`:65–66, 1670–1671; `HaiBui_Final.ino`:16, 179 |
-| **OLED SSD1306 (0x3C/0x3D)** | Phần cứng có gắn trên board xanh, nhưng **đã tắt mặc định** trong `Code_Do_*`: `// #define USE_OLED_SSD1306`; chỉ bật trong `HaiBui_Final.ino` | `Code_Do_19_12.ino`:27–28; `Code_Do_Final.ino`:26; `Code_Do_Random.ino`:26; `HaiBui_Final.ino`:15, 113 |
-| **ToF VL53L0X (0x29)** | **Chỉ có trong `HaiBui_Final.ino`** (`ENABLE_VL53L0X = true`, cách đầu line ~80mm, dùng né khối lập phương ở Chung kết); **không dùng** trong `Code_Do_19_12`, `Code_Do_Final`, `Code_Do_Random` | `HaiBui_Final.ino`:15, 114, 147–152 |
+| **OLED SSD1306 (0x3C/0x3D)** | Phần cứng có gắn trên board xanh, nhưng **đã tắt mặc định** trong `Code_Do_19_12` & `Code_Do_Final`: `// #define USE_OLED_SSD1306`; chỉ bật trong `HaiBui_Final.ino` | `Code_Do_19_12.ino`:27–28; `Code_Do_Final.ino`:34–35; `HaiBui_Final.ino`:15, 113 |
+| **ToF VL53L0X (0x29)** | **Bật trong `Code_Do_Final.ino` (vỏ v2, `+65 mm`, né trụ `Ø30`, poll non-blocking Core 0)** và `HaiBui_Final.ino`; **không dùng** trong `Code_Do_19_12.ino` | `Code_Do_Final.ino`:29–46, 164–195; `HaiBui_Final.ino`:15, 114, 147–152 |
 | **Còi (Buzzer)** | Không có chân buzzer nào được định nghĩa trong cả 4 file `.ino` | Tìm kiếm toàn bộ 4 `.ino` |
 
-### File CAD cơ khí in 3D (`line_cad\`)
-- `A_Main_Chassisok_in.SLDPRT` / `.STL` (khung chính)
-- `D1_Motor_Clamp_Top1ok_in.SLDPRT` / `.STL` (kẹp giữ động cơ JGA25)
-- `E_Front_Skid_Supportok_in.SLDPRT` / `.STL` (đế tỳ / giá đỡ phía trước)
+### File CAD cơ khí in 3D (`line_cad\` & `Bản vẽ vỏ xe\`)
+- Vỏ v1 (`line_cad\`): `A_Main_Chassisok_in.SLDPRT` / `.STL` (khung chính `194×120×29 mm`), `D1_Motor_Clamp_Top1ok_in.SLDPRT` / `.STL`, `E_Front_Skid_Supportok_in.SLDPRT` / `.STL`.
+- Vỏ v2 OptB (`Bản vẽ vỏ xe\`, dùng cho Chung kết):
+  - `ThanXe_v2_OptB_SW2026.step` (`126.0 × 120.0 × 32.67 mm`, `70.8 g`, trục motor `X=23.0, Z=26.5, Ø25.30 mm`; cặp lỗ gá cảm biến `X=123.56, Y=50/70 mm → +100.56 mm` từ trục bánh → `L=106.6 mm`).
+  - `NapXe_v2_OptB_Khit_SW2026.step` (`96.0 × 120.0 × 24.0 mm`, `79.7 g`, mép trước nắp `+78.0 mm` so với trục bánh; 3 lỗ M3 trước tại `X=97.5 mm`, đặt `VL53L0X` ở vùng `+65..+78 mm`).
 
 ---
 
@@ -68,21 +69,22 @@ Nguồn: `Code_Do_19_12.ino` (lines 45–55, 64, 126–131, 159–167).
 | **Active Buzzer 5V** | Có trong danh sách mua | Không sử dụng trong bất kỳ bản `.ino` nào |
 | **OLED 0.96"** | Có trong danh sách mua | Đã comment tắt mặc định trong `Code_Do_*` (dễ hỏng màn / không cần lúc chạy 1kHz) |
 
-### (b) Tương thích phần cứng giữa 3 bản Firmware trong repo GitHub
-| Tham số / Tính năng | `Code_Do_19_12.ino` (Chuẩn xe thật) | `Code_Do_Final.ino` & `Code_Do_Random.ino` |
+### (b) Tương thích phần cứng giữa các bản Firmware trong repo GitHub
+| Tham số / Tính năng | `Code_Do_19_12.ino` (Vỏ v1 — Chuẩn vòng loại) | `Code_Do_Final.ino` (Vỏ v2 — Chung kết SV) |
 |---|---|---|
-| **Tình trạng đồng bộ xe thật** | **Đã đồng bộ 100%** (từ thông số `HaiBui_Final`) | **Chưa đồng bộ hoàn toàn** (còn mang kích thước CAD/mô phỏng cũ) |
-| **`PIN_STBY`** | `-1` (STBY nối cứng 3.3V) | `23` (nếu tắt OLED) / `-1` (nếu bật OLED) — chú ý nếu dây phần cứng không nối GPIO23 |
-| **`PWM_FREQ_HZ`** | `5000` Hz | `20000` Hz |
-| **`WHEEL_TRACK_MM` / `SENSOR_BAR_LENGTH_MM`** | `155.313 mm` / `105.0 mm` | `150.0 mm` / `168.5 mm` |
-| **`ARC_WIDTH_MM` / `ARC_CURVATURE_MM`** | `84.0 mm` / `18.0 mm` | `74.0 mm` / `17.0 mm` |
-| **`SENSOR_WEIGHTS[8]`** | `{±4220, ±2500, ±1500, ±500}` | `{±3100, ±2500, ±1500, ±500}` |
-| **`MOTOR_DEADZONE_PWM` / `MOTOR_KV_FF`** | `140` / `535`, `V_WHEEL_SAT_MPS = 1.65` | `107` / `289`, không giới hạn `1.65 m/s` |
-| **Phù hợp với sa bàn** | Vòng loại Bảng Sinh viên 19/12 | `Final`: Sa bàn Chung kết HRC 2026; `Random`: Sa bàn bất kỳ (nếu cập nhật lại phần cứng như `19_12`) |
+| **Tình trạng đồng bộ xe thật** | **Đã đồng bộ 100%** (vỏ v1) | **Đã đồng bộ 100%** (vỏ v2 OptB `ThanXe_v2_OptB_SW2026.step` + `NapXe_v2_OptB_Khit_SW2026.step`) |
+| **`PIN_STBY`** | `-1` (STBY nối cứng 3.3V) | `-1` (STBY nối cứng 3.3V) |
+| **`PWM_FREQ_HZ`** | `5000` Hz | `5000` Hz |
+| **`WHEEL_TRACK_MM` / `SENSOR_BAR_LENGTH_MM`** | `155.313 mm` / `105.0 mm` | `155.313 mm` / **`106.6 mm`** (lỗ `X=123.56 mm`) |
+| **`ARC_WIDTH_MM` / `ARC_CURVATURE_MM`** | `84.0 mm` / `18.0 mm` | `84.0 mm` / `18.0 mm` |
+| **`SENSOR_WEIGHTS[8]`** | `{±4220, ±2500, ±1500, ±500}` | **`{±4210, ±2500, ±1500, ±500}`** (`106.6 / 88.6`) |
+| **`VL53L0X` / `NVS`** | Tắt / `line_bot_q19` (`0xA55A2035UL`) | Bật (`+65 mm`, `trig=430 mm`) / `line_bot_fin` (`0xA55A2039UL`) |
+| **`MOTOR_DEADZONE_PWM` / `MOTOR_KV_FF`** | `140` / `535`, `V_WHEEL_SAT_MPS = 1.65` | `140` / `535`, `V_WHEEL_SAT_MPS = 1.65` |
+| **Phù hợp với sa bàn** | Vòng loại Bảng Sinh viên 19/12 | Chung kết Bảng Sinh viên (`Ck-sinh-vien.pdf`, né trụ `Ø30`, vòng ngoài `R218`) |
 
 ---
 
 ## 5. Đối chiếu hai sa bàn thi đấu (`Thể lệ HRC 2026.pdf` + 2 bản vẽ BTC)
 
-- **Sa bàn Vòng bảng Sinh viên (`sa_ban_vong_bang_sinh_vien.pdf`, `4000 × 3000 mm`)**: `Start (300)` → `R175` → vùng `Đảo màu (350)` → `R175` → `3 ô lục giác (400)` → vòng bánh răng `R231` (10 răng uốn lượn `R32..R89.2`) + đoạn `Mất line` đứt nét → vòng `R218` + lối tắt chéo → khối chữ `HUST (720 × 288, rãnh 144)` → `Gờ giảm tốc (100 × 300)` → `Finish (300)`.
-- **Sa bàn Chung kết HRC 2026 (`sa_ban_HRC_in_du_so_lieu.pdf`)**: `Xuất phát (300)` + `750 mm` → `R125` + `Đảo màu (350)` + `R300` + `R125` → cụm **7 ô tổ ong** (`200 mm`) → vòng bánh răng `R231/R574` + đoạn `Mất line` → ngã rẽ **Lối tắt tông hộp thưởng** vs vòng **`R184` né khối lập phương** → chữ **`HUST (500 × 400)`** kèm `Gờ giảm tốc` trên U và S/T → đường thẳng `1500 mm` → `Về đích (300)`.
+- **Sa bàn Vòng bảng Sinh viên (`sa_ban_vong_bang_sinh_vien.pdf`, `A0 1:10 / 1:5`, `4000 × 3000 mm`)**: `Start (300)` → `R175` → vùng `Đảo màu (350)` → `R175` → `3 ô lục giác (400)` → vòng bánh răng `R231` (10 răng uốn lượn `R32..R89.2`) + đoạn `Mất line` đứt nét → vòng `R218` (2 nhánh tắt `STOP`) → khối chữ `HUST (720 × 288, rãnh 144)` → `5 gờ giảm tốc (300 × 18, bước 100)` → `Finish (300)`.
+- **Sa bàn Chung kết Bảng Sinh viên (`Ck-sinh-vien.pdf`, `A1 1:10 / 1:5`, `4000 × 3000 mm` — mới cập nhật 22/12/2026)**: Bố cục chính giống vòng bảng nhưng khác ở 3 điểm: **4 khe `Mất line` ghi rõ `50 mm`** trên vòng `R231`, thêm **`Chướng ngại vật Ø30`** đặt ngay trên đường chéo dẫn vào vòng `R218` (2 nhánh tắt gắn `STOP`), và **5 `Gờ giảm tốc` rộng `250 × 18 mm`, bước `100 mm`**. *(Bản mẫu cũ trong lịch sử git có 7 ô tổ ong `200`, `R125`, `R574/R231`, `R184` khối lập phương + lối tắt tông hộp thưởng `D325`, `HUST 500×400`, đường thẳng cuối `1500 mm`.)*

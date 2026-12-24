@@ -19,7 +19,7 @@ Hai mắt cảm biến ngoài cùng (`S0` trái, `S7` phải) đặt rộng ±42
 _Avoid_: Mắt phụ, mắt rìa
 
 **Trọng số bù tay đòn**:
-Hệ số quy đổi vị trí lệch line của từng mắt về cùng góc lệch tại hàng trước, trong đó hai mắt cánh được nhân tỷ lệ cánh tay đòn `105 / 87` lên `±4220`.
+Hệ số quy đổi vị trí lệch line của từng mắt về cùng góc lệch tại hàng trước: vỏ v1 (`Code_Do_19_12.ino`, `L = 105 mm`) nhân tỷ lệ `105 / 87` lên `±4220`; vỏ v2 OptB (`Code_Do_Final.ino`, `L = 106.6 mm`) nhân tỷ lệ `106.6 / 88.6` lên `±4210`.
 _Avoid_: Trọng số thô, trọng số đều
 
 **Mặt nạ cánh**:
@@ -71,7 +71,7 @@ Sa bàn khổ 4000×3000 mm của vòng bảng sinh viên, gồm đảo màu, ch
 _Avoid_: Sa bàn chung kết, sa bàn HRC chính
 
 **Sa bàn Chung kết HRC 2026**:
-Sa bàn đầy đủ có thêm cụm 7 ô tổ ong, nhánh né khối lập phương `100×100 mm` trên vòng compa `R184` và nhánh lối tắt tông hộp thưởng.
+Sa bàn lộ trình Chung kết Bảng Sinh viên (`Ck-sinh-vien.pdf`, khổ `4000×3000 mm`, `A1 1:10 / 1:5`), giữ bố cục vòng bảng `Start (300)` → `Đảo màu (350)` → `3 ô lục giác (400)` → `bánh răng R231` + `4 khe mất line 50 mm` → `Chướng ngại vật Ø30` trên đường dẫn vào vòng `R218` (2 nhánh tắt gắn `STOP`) → `HUST (720×288, rãnh 144)` → `5 gờ giảm tốc (250×18, bước 100)` → `Finish (300)`. *(Thay thế bản mẫu cũ 7 ô tổ ong / `R184` / hộp thưởng `D325`.)*
 _Avoid_: Sa bàn vòng bảng, sa bàn tập
 
 **Lối tắt**:
