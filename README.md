@@ -41,18 +41,19 @@ Làm xong một con xe dò line rồi để vài tháng sau mở lại rất d�
 
 ---
 
-## 2. Ba phiên bản firmware trong repo (Đã gỡ `Code_Do_Random`)
+## 2. Bốn phiên bản firmware trong repo (Đã gỡ `Code_Do_Random`)
 
-> **`Code_Do_Random` đã bị xóa khỏi repo.** Hiện tại chỉ giữ đúng 3 firmware khớp phần cứng xe thật — chọn đúng bản theo sa bàn và nhu cầu:
+> **`Code_Do_Random` đã bị xóa khỏi repo.** Hiện tại giữ 4 firmware khớp phần cứng xe thật — chọn đúng bản theo sa bàn và nhu cầu:
 
 | Thư mục code | Vai trò | Cảm biến `VL53L0X` | Thông số chính & NVS | Sa bàn phù hợp |
 | :--- | :--- | :---: | :--- | :--- |
 | **[`Code_Do_19_12`](./Code_Do_19_12/Code_Do_19_12.ino)** | Bản cuối vòng bảng đã chạy thực tế | Tắt | `L=105.0 mm`, `±4220`, `STBY=-1`, `5 kHz`, `DEADZONE=140 / KV=535`, `FINISH_BOX_LOST_MM=145`, đi đủ vòng `R218` | Vòng loại Bảng Sinh viên 19/12 |
-| **[`Code_Do_Final`](./Code_Do_Final/Code_Do_Final.ino)** | **Chung kết — KHÔNG đọc log** *(nạp test trước)* | **Bật (`1`)** | Vỏ `v2 OptB` (`L=106.6 mm`, `±4210`), `12V` (`DEADZONE=120 / KV=455`), `CALIB_SPIN_PWM=245` + `CALIB_MIN_SPAN=500`, `ToF trig=400 mm`, NVS `line_bot_fnl` (`0xA55A2041UL`) | Sa bàn Chung kết SV (`Ck-sinh-vien.pdf`) |
+| **[`Code_Do_19_12_Log_VL53L0X`](./Code_Do_19_12_Log_VL53L0X/Code_Do_19_12_Log_VL53L0X.ino)** | Clone `19_12` + `RunLogger` NVS (`log dump`) + né vật cản | **Bật (`1`)** | Giữ nguyên 100% lõi bám line `19_12` (`L=105.0 mm`, `±4220`, `140/535`, `CALIB_SPIN_PWM=235`), thêm `RunLogger` (`50 mm/mẫu`, `420` mẫu), `ObstacleBypassController`, NVS `line_bot_19vl` (`0xA55A2036UL`) | So sánh độ bám thực tế / thu log từ nền `19_12` |
+| **[`Code_Do_Final`](./Code_Do_Final/Code_Do_Final.ino)** | **Chung kết — KHÔNG đọc log** *(nạp test trước)* | **Bật (`1`)** | Vỏ `v2 OptB` (`L=106.6 mm`, `±4210`), `12V` (`DEADZONE=120 / KV=455`), `CALIB_SPIN_PWM=380` + `CALIB_MIN_SPAN=500`, `ToF trig=400 mm`, NVS `line_bot_fnl` (`0xA55A2041UL`) | Sa bàn Chung kết SV (`Ck-sinh-vien.pdf`) |
 | **[`Code_Do_Final_Log`](./Code_Do_Final_Log/Code_Do_Final_Log.ino)** | **Chung kết — CÓ đọc log (học map 2 lượt)** | **Bật (`1`)** | Toàn bộ lõi sửa lỗi giống `Code_Do_Final` + `TrackMapLearner` bước `10 mm` (`2200` điểm, `22 m`), đồng bộ quãng đường khi né vật cản/rẽ HUST, NVS `line_bot_log` (`0xA55A2042UL`) | Sa bàn Chung kết SV (lượt 1 học map, lượt 2 tối ưu tốc độ) |
 
 ### Những cải tiến chính trong 2 bản `Final` mới (tổng hợp từ nguồn mở GitHub + chẩn đoán xe thật)
-- **`Auto-Calib` chuẩn cứng (`Pololu QTRSensors` + dẫn hướng encoder)**: nâng `CALIB_SPIN_PWM = 245`, quay quét `±0.60 rad` có timeout dự phòng khi mất encoder + phanh chủ động `250 ms`, lọc trung vị 3 nhịp 1 ms (`8` lần `analogRead`/ms), siết **`CALIB_MIN_SPAN = 500`** để loại nhiễu nền trắng giả vạch đen, đóng băng ngưỡng sau khi calib (không bị `BTN_MODE` ghi đè ngưỡng trôi vào NVS).
+- **`Auto-Calib` chuẩn cứng (`Pololu QTRSensors` + dẫn hướng encoder)**: nâng `CALIB_SPIN_PWM = 380` (`CALIB_SLEW_RATE = 8000`), quay quét `±1.00 rad` có timeout dự phòng khi mất encoder + phanh chủ động `250 ms`, lọc trung vị 3 nhịp 1 ms (`8` lần `analogRead`/ms), siết **`CALIB_MIN_SPAN = 500`** để loại nhiễu nền trắng giả vạch đen, đóng băng ngưỡng sau khi calib (không bị `BTN_MODE` ghi đè ngưỡng trôi vào NVS).
 - **Động lực 12V & chống bốc đầu không nghẹt lái**: cân chỉnh lại `MOTOR_DEADZONE_PWM = 120`, `MOTOR_KV_FF = 455`, `KP_MOTOR = 260`, `KI_MOTOR = 220` cho `JGA25-370 @ 12V`; tách riêng slew chế độ chung chống bốc đầu lúc xuất phát khỏi slew lái vi sai và không tái kích hoạt sau `LINE_LOST`.
 - **`VL53L0X` ổn định trên I2C `100 kHz`**: luôn gọi `Wire.begin(23, 15)` trước `init()` (không chạm chân motor `GPIO21/22`), budget `20 ms` + `startRangeContinuous(25)`, chỉ nhận `Status == VL53L0X_ERROR_NONE && raw != 0xFFFF && readRangeStatus() == 0`, lọc trung vị 3 mẫu luôn hoạt động + `TOF_AVOID_DEBOUNCE = 4` + staleness timeout `500 ms`, ngắt né khi `|kappa| > 1.8` / lục giác / bánh răng / đảo màu / `HUST`, cảnh báo FoV lúc boot nếu thấy vật `< 380 mm`.
 - **Chống cướp lái nhầm ở `HustRouteNavigator`**: siết điều kiện `solid_left_t_bar` (`front_bar_eyes >= 4 && front_bar_left >= 3 && front_mass_diff >= 900`) và tăng ngưỡng chạy thẳng ở `IDLE` lên `900 mm` kèm debounce 2 nhịp, đồng thời đi **tuyến dưới `HUST`** (tiết kiệm ~1.1 m & 3 góc cua).
@@ -140,7 +141,7 @@ Nền bạt thi đấu quy chuẩn dùng vạch đen `18 ± 2 mm` (trừ vùng �
    - `calib`: chạy Auto-Calib từ Serial và in `min / max / span` từng mắt (cần `mask=0xFF`, `span >= 500`).
    - *Riêng bản `Code_Do_Final_Log`*: `learn` (bật/tắt chế độ học map), `log dump` (xuất log tốc độ), `log clear` (xóa log NVS). *(Khi đọc log sau khi chạy, nên tắt/rút pin 12V trước rồi mới cắm USB Type-C.)*
 3. **Nút bấm trực tiếp trên xe**:
-   - **Auto-Calib**: đặt đầu cảm biến vắt ngang vạch đen, giữ **`BTN_START` (`GPIO13`) ~1 giây** (xe tự lắc `±0.60 rad` với `CALIB_SPIN_PWM = 245` rồi phanh về giữa line).
+   - **Auto-Calib**: đặt đầu cảm biến vắt ngang vạch đen, giữ **`BTN_START` (`GPIO13`) ~1 giây** (xe tự lắc `±1.00 rad` với `CALIB_SPIN_PWM = 380`, `CALIB_SLEW_RATE = 8000` rồi phanh về giữa line).
    - **Đổi cấp tốc độ**: bấm **`BTN_MODE` (`GPIO12`)** (bản `Final_Log` giữ `900 ms` để bật/tắt `LEARN`), đếm nhịp LED `GPIO2`:
 
 | Nhịp LED | Cấp | Dải tốc thẳng (`v_min–v_max`) | Cua / Tổ ong / Bánh răng | Ghi chú sử dụng |
@@ -159,4 +160,5 @@ Nền bạt thi đấu quy chuẩn dùng vạch đen `18 ± 2 mm` (trừ vùng �
 - `2026-12-17-max-17s`: Tối ưu riêng cấp **`MAX`**.
 - `2026-12-18-fix` (`defff32`): Sửa lắc xe thực tế, thêm soft-launch, bắt buộc đi vòng ngoài `R218`.
 - `2026-12-19` (`0fb3b51`): Cập nhật ảnh xe thực tế & thông số `R218`.
-- **`2026-12-24` (`main` hiện tại)**: Xóa `Code_Do_Random`; cập nhật `Code_Do_19_12` bản mới nhất; nâng cấp và tách thành **2 bản Chung kết đều bật `VL53L0X`** (`Code_Do_Final` không đọc log & `Code_Do_Final_Log` học map 2 lượt) theo kết quả nghiên cứu open-source; thêm ảnh render vỏ xe **`v2 OptB`** từ SolidWorks 2026 (`ThanXe` + `NapXe` + tổng thể).
+- **`2026-12-24`**: Xóa `Code_Do_Random`; cập nhật `Code_Do_19_12` bản mới nhất; nâng cấp và tách thành **2 bản Chung kết đều bật `VL53L0X`** (`Code_Do_Final` không đọc log & `Code_Do_Final_Log` học map 2 lượt) theo kết quả nghiên cứu open-source; thêm ảnh render vỏ xe **`v2 OptB`** từ SolidWorks 2026 (`ThanXe` + `NapXe` + tổng thể).
+- **`2026-12-25` (`main` hiện tại)**: Cập nhật thông số `Auto-Calib` (`CALIB_SPIN_PWM = 380`, `CALIB_SLEW_RATE = 8000`, `±1.00 rad`) đồng bộ với `bd9f5ec`; bổ sung **`Code_Do_19_12_Log_VL53L0X`** (clone `19_12` + `RunLogger` NVS + `VL53L0X`); thêm tài liệu bàn giao [`HANDOFF_CLAUDE_PRO.md`](./HANDOFF_CLAUDE_PRO.md).
